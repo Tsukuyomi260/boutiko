@@ -1,0 +1,35 @@
+# Render Blueprint — API NestJS de Boutiko.
+# Render → New → Blueprint → choisir ce dépôt : le service est créé à partir de ce fichier.
+# Les valeurs marquées sync: false sont demandées à la création (jamais stockées dans git).
+services:
+  - type: web
+    name: boutiko-api
+    runtime: node
+    plan: starter # toujours allumé : indispensable pour recevoir les webhooks de paiement
+    region: frankfurt # proche de Supabase (Paris) et de l'Afrique de l'Ouest
+    rootDir: apps/api
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --filter "@boutiko/api..." && pnpm build
+    startCommand: node dist/main.js
+    healthCheckPath: /
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - apps/api/**
+        - pnpm-lock.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: ROOT_DOMAIN
+        value: boutiko.io
+      - key: WEB_ORIGINS
+        value: https://boutiko.io,https://app.boutiko.io
+      - key: DOWNLOAD_LINK_TTL_SECONDS
+        value: "300"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false

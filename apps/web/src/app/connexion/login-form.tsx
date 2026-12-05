@@ -6,6 +6,7 @@ import { ArrowLeft, Mail } from "lucide-react";
 import type { AuthError } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { OtpInput } from "@/components/ui/otp-input";
 import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/client";
 
@@ -47,6 +48,8 @@ export function LoginForm() {
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const [resendIn, setResendIn] = useState(0);
+  const [verified, setVerified] = useState(false);
+  const [errorCount, setErrorCount] = useState(0);
   const codeInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -94,16 +97,20 @@ export function LoginForm() {
     if (error) {
       setPending(false);
       setError(messageFor(error));
+      setErrorCount((n) => n + 1);
       setCode("");
-      codeInput.current?.focus();
+      setTimeout(() => codeInput.current?.focus(), 0);
       return;
     }
+    setPending(false);
+    setVerified(true);
+    // Laisse la vague de validation se jouer avant de changer de page.
+    await new Promise((r) => setTimeout(r, 450));
     router.replace(next);
     router.refresh();
   }
 
-  function onCodeChange(value: string) {
-    const digits = value.replace(/\D/g, "").slice(0, CODE_LENGTH);
+  function onCodeChange(digits: string) {
     setCode(digits);
     setError(undefined);
     // Validation automatique dès que le code est complet (collage compris).
@@ -182,21 +189,16 @@ export function LoginForm() {
         <label htmlFor="otp" className="text-sm font-medium">
           Code à {CODE_LENGTH} chiffres
         </label>
-        <input
-          ref={codeInput}
+        <OtpInput
           id="otp"
-          name="otp"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9]*"
-          maxLength={CODE_LENGTH}
+          inputRef={codeInput}
+          length={CODE_LENGTH}
           value={code}
-          onChange={(e) => onCodeChange(e.target.value)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "otp-error" : undefined}
-          disabled={pending}
-          className="h-14 w-full rounded-field border border-line-strong bg-white text-center text-[26px] font-semibold tracking-[0.5em] tabular-nums transition-colors focus:border-brand focus:outline-none aria-invalid:border-danger disabled:bg-subtle"
-          placeholder={"•".repeat(CODE_LENGTH)}
+          onChange={onCodeChange}
+          status={verified ? "success" : pending ? "pending" : error ? "error" : "idle"}
+          errorKey={errorCount}
+          describedBy={error ? "otp-error" : undefined}
+          disabled={pending || verified}
         />
         {error ? (
           <p id="otp-error" className="text-[13px] text-danger">
@@ -205,8 +207,8 @@ export function LoginForm() {
         ) : null}
       </div>
 
-      <Button type="submit" size="lg" disabled={pending || code.length !== CODE_LENGTH}>
-        {pending ? "Vérification…" : "Se connecter"}
+      <Button type="submit" size="lg" disabled={pending || verified || code.length !== CODE_LENGTH}>
+        {verified ? "Connecté" : pending ? "Vérification…" : "Se connecter"}
       </Button>
 
       <div className="text-center text-sm text-ink-muted">
