@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Boutiko — système de design</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#048263}a:hover{color:#036650}
+</style>
+</helmet>
+<div style="width: 1280px; box-sizing: border-box; padding: 72px 80px; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #0A0A0A; display: flex; flex-direction: column; gap: 56px">
+
+  <header style="display: flex; justify-content: space-between; align-items: flex-end; gap: 40px; padding-bottom: 32px; border-bottom: 1px solid #E4E4E7">
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <div style="width: 28px; height: 28px; border-radius: 7px; background: {{primary}}; color: #FFFFFF; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center">b</div>
+        <span style="font-weight: 600; font-size: 17px; letter-spacing: -0.01em">boutiko</span>
+      </div>
+      <h1 style="margin: 0; font-size: 44px; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em">Direction design</h1>
+      <p style="margin: 0; font-size: 17px; line-height: 1.55; color: #52525B; max-width: 620px">Plat, net, lisible. La hiérarchie vient de la typographie, de l'espace et de fines bordures, jamais d'ombres ni d'effets.</p>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 32px; font-size: 14px; color: #3F3F46; max-width: 460px">
+      <span>— Aucune ombre portée</span>
+      <span>— Aucun soulèvement au survol</span>
+      <span>— Une seule couleur d'action</span>
+      <span>— Mobile d'abord, 3G comprise</span>
+    </div>
+  </header>
+
+  <section style="display: flex; flex-direction: column; gap: 20px">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #52525B">Couleurs</h2>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="height: 96px; border-radius: 10px; background: {{primary}}"></div>
+        <strong style="font-size: 14px; font-weight: 600">Primaire · #048263</strong>
+        <span style="font-size: 13px; color: #52525B">Boutons d'action, liens. Texte blanc 4,8:1.</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="height: 96px; border-radius: 10px; background: #036650"></div>
+        <strong style="font-size: 14px; font-weight: 600">Survol · #036650</strong>
+        <span style="font-size: 13px; color: #52525B">État appuyé / survol des boutons.</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="height: 96px; border-radius: 10px; background: #06D6A0"></div>
+        <strong style="font-size: 14px; font-weight: 600">Accent · #06D6A0</strong>
+        <span style="font-size: 13px; color: #52525B">Petites touches : point de statut, graphique.</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="height: 96px; border-radius: 10px; background: #E6FBF6; border: 1px solid #C9F2E6"></div>
+        <strong style="font-size: 14px; font-weight: 600">Teinte · #E6FBF6</strong>
+        <span style="font-size: 13px; color: #52525B">Badges, sélection, fonds légers.</span>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border: 1px solid #E4E4E7; border-radius: 10px; overflow: hidden">
+      <div style="height: 72px; background: #FFFFFF; padding: 10px; box-sizing: border-box; font-size: 12px; color: #52525B; display: flex; align-items: flex-end">#FFFFFF</div>
+      <div style="height: 72px; background: #FAFAFA; padding: 10px; box-sizing: border-box; font-size: 12px; color: #52525B; display: flex; align-items: flex-end">#FAFAFA</div>
+      <div style="height: 72px; background: #F4F4F5; padding: 10px; box-sizing: border-box; font-size: 12px; color: #52525B; display: flex; align-items: flex-end">#F4F4F5</div>
+      <div style="height: 72px; background: #E4E4E7; padding: 10px; box-sizing: border-box; font-size: 12px; color: #3F3F46; display: flex; align-items: flex-end">#E4E4E7</div>
+      <div style="height: 72px; background: #A1A1AA; padding: 10px; box-sizing: border-box; font-size: 12px; color: #0A0A0A; display: flex; align-items: flex-end">#A1A1AA</div>
+      <div style="height: 72px; background: #52525B; padding: 10px; box-sizing: border-box; font-size: 12px; color: #FFFFFF; display: flex; align-items: flex-end">#52525B</div>
+      <div style="height: 72px; background: #27272A; padding: 10px; box-sizing: border-box; font-size: 12px; color: #FFFFFF; display: flex; align-items: flex-end">#27272A</div>
+      <div style="height: 72px; background: #0A0A0A; padding: 10px; box-sizing: border-box; font-size: 12px; color: #FFFFFF; display: flex; align-items: flex-end">#0A0A0A</div>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px">
+    <div style="display: flex; flex-direction: column; gap: 20px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #52525B">Typographie · Inter</h2>
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: baseline; gap: 20px"><span style="width: 72px; font-size: 12px; color: #52525B">40 / 600</span><span style="font-size: 40px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1">Vendez en 10 min</span></div>
+        <div style="display: flex; align-items: baseline; gap: 20px"><span style="width: 72px; font-size: 12px; color: #52525B">28 / 600</span><span style="font-size: 28px; font-weight: 600; letter-spacing: -0.02em">Vos produits</span></div>
+        <div style="display: flex; align-items: baseline; gap: 20px"><span style="width: 72px; font-size: 12px; color: #52525B">20 / 600</span><span style="font-size: 20px; font-weight: 600; letter-spacing: -0.01em">Dernières commandes</span></div>
+        <div style="display: flex; align-items: baseline; gap: 20px"><span style="width: 72px; font-size: 12px; color: #52525B">16 / 400</span><span style="font-size: 16px; line-height: 1.55">Texte courant : lisible sur petit écran.</span></div>
+        <div style="display: flex; align-items: baseline; gap: 20px"><span style="width: 72px; font-size: 12px; color: #52525B">14 / 500</span><span style="font-size: 14px; font-weight: 500; color: #3F3F46">Libellés, boutons, tableaux</span></div>
+        <div style="display: flex; align-items: baseline; gap: 20px"><span style="width: 72px; font-size: 12px; color: #52525B">12 / 500</span><span style="font-size: 12px; font-weight: 500; color: #52525B">Légendes, aides sous les champs</span></div>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #52525B; line-height: 1.5">Chiffres tabulaires pour les montants : 1 250 000 F CFA. Rayons 8 px (champs, boutons) et 12 px (cartes). Espacements par pas de 4 px.</p>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 20px">
+      <h2 style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #52525B">Composants</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px">
+        <button type="button" style="height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: {{primary}}; color: #FFFFFF; font: 500 15px Inter, sans-serif">Publier le produit</button>
+        <button type="button" style="height: 44px; padding: 0 18px; border: 1px solid #D4D4D8; border-radius: 8px; background: #FFFFFF; color: #0A0A0A; font: 500 15px Inter, sans-serif">Aperçu</button>
+        <button type="button" style="height: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: #3F3F46; font: 500 15px Inter, sans-serif">Annuler</button>
+        <button type="button" disabled style="height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: #F4F4F5; color: #71717A; font: 500 15px Inter, sans-serif">Désactivé</button>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <label for="ds-name" style="font-size: 14px; font-weight: 500">Nom de la boutique</label>
+          <input id="ds-name" value="Studio Awa" style="height: 44px; padding: 0 12px; border: 1px solid #D4D4D8; border-radius: 8px; font: 400 15px Inter, sans-serif; color: #0A0A0A">
+          <span style="font-size: 12px; color: #52525B">Visible par vos clients.</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <label for="ds-phone" style="font-size: 14px; font-weight: 500">Numéro Mobile Money</label>
+          <input id="ds-phone" value="97 00 00" style="height: 44px; padding: 0 12px; border: 1px solid #B42318; border-radius: 8px; font: 400 15px Inter, sans-serif; color: #0A0A0A">
+          <span style="font-size: 12px; color: #B42318">Il manque des chiffres : un numéro a 8 chiffres.</span>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <span style="padding: 4px 10px; border-radius: 999px; background: #E6FBF6; color: #036650; font-size: 13px; font-weight: 500">Payé</span>
+        <span style="padding: 4px 10px; border-radius: 999px; background: #FEF6E7; color: #93370D; font-size: 13px; font-weight: 500">En attente</span>
+        <span style="padding: 4px 10px; border-radius: 999px; background: #FEF3F2; color: #B42318; font-size: 13px; font-weight: 500">Échoué</span>
+        <span style="padding: 4px 10px; border-radius: 999px; background: #F4F4F5; color: #3F3F46; font-size: 13px; font-weight: 500">Brouillon</span>
+      </div>
+      <div style="display: flex; gap: 14px; padding: 14px; border: 1px solid #E4E4E7; border-radius: 12px; align-items: center">
+        <div style="width: 64px; height: 64px; border-radius: 8px; background: #F4F4F5; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #52525B">Image</div>
+        <div style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1; min-width: 0">
+          <strong style="font-size: 15px; font-weight: 600">Guide Instagram pour vendeurs</strong>
+          <span style="font-size: 13px; color: #52525B">Ebook · PDF</span>
+        </div>
+        <span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">7 500 F</span>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #52525B">Carte : bordure 1 px, aucune ombre. Au survol, seule la bordure fonce (#A1A1AA).</p>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding-top: 32px; border-top: 1px solid #E4E4E7">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <strong style="font-size: 15px; font-weight: 600">Références de qualité</strong>
+      <span style="font-size: 14px; line-height: 1.5; color: #3F3F46">Stripe (paiement), Linear (sobriété), Gumroad (page produit), Chariow (simplicité vendeur).</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <strong style="font-size: 15px; font-weight: 600">Ton des textes</strong>
+      <span style="font-size: 14px; line-height: 1.5; color: #3F3F46">Français simple, phrases courtes. L'erreur dit quoi faire : « un numéro a 8 chiffres », pas « format invalide ».</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <strong style="font-size: 15px; font-weight: 600">Légèreté</strong>
+      <span style="font-size: 14px; line-height: 1.5; color: #3F3F46">Une police, icônes en trait fin, images compressées. Page produit sous 100 Ko hors image.</span>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"primary":{"editor":"color","default":"#048263","options":["#048263","#0A0A0A","#036650"]},"$preview":{"width":1280,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { primary: this.props.primary ?? '#048263' };
+  }
+}
+</script>
+</body>
+</html>

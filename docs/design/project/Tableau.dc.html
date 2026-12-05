@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tableau de bord vendeur</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#048263}a:hover{color:#036650}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #0A0A0A">
+
+  <header style="padding: 16px 16px 0; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <h1 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Bonjour Awa</h1>
+      <span style="width: 36px; height: 36px; border-radius: 999px; background: #F4F4F5; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">A</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px">
+      <span style="width: 8px; height: 8px; border-radius: 999px; background: #06D6A0" aria-hidden="true"></span>
+      <a href="#" style="font-size: 14px; font-weight: 500; text-decoration: none">studio-awa.boutiko.io</a>
+      <button type="button" style="margin-left: auto; height: 32px; padding: 0 12px; border: 1px solid #D4D4D8; border-radius: 8px; background: #FFFFFF; font: 500 13px Inter, sans-serif; color: #0A0A0A">Copier le lien</button>
+    </div>
+  </header>
+
+  <div style="padding: 20px 16px 96px; display: flex; flex-direction: column; gap: 16px">
+    <div style="border: 1px solid #E4E4E7; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <span style="font-size: 13px; color: #52525B">Revenus · 30 derniers jours</span>
+        <span style="font-size: 12px; font-weight: 500; color: #036650">+18 %</span>
+      </div>
+      <strong style="font-size: 30px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">482 500 F</strong>
+      <svg width="100%" height="56" viewBox="0 0 320 56" preserveAspectRatio="none" aria-hidden="true">
+        <polyline points="0,44 27,40 54,42 81,34 108,36 135,28 162,31 189,22 216,25 243,16 270,18 297,9 320,12" fill="none" stroke="#048263" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <div style="border: 1px solid #E4E4E7; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 13px; color: #52525B">Ventes</span>
+        <strong style="font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums">64</strong>
+      </div>
+      <div style="border: 1px solid #E4E4E7; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 13px; color: #52525B">Solde disponible</span>
+        <strong style="font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums">215 000 F</strong>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 6px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Dernières commandes</h2>
+        <a href="#" style="font-size: 14px; font-weight: 500; text-decoration: none">Tout voir</a>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #F4F4F5">
+        <div style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-width: 0">
+          <span style="font-size: 14px; font-weight: 500">Koffi A. · Guide Instagram</span>
+          <span style="font-size: 12px; color: #52525B">Il y a 12 min · MTN MoMo</span>
+        </div>
+        <span style="padding: 3px 9px; border-radius: 999px; background: #E6FBF6; color: #036650; font-size: 12px; font-weight: 500">Payé</span>
+        <span style="width: 64px; text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">7 500 F</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #F4F4F5">
+        <div style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-width: 0">
+          <span style="font-size: 14px; font-weight: 500">Mariam D. · Coaching 1h</span>
+          <span style="font-size: 12px; color: #52525B">Il y a 1 h · Wave</span>
+        </div>
+        <span style="padding: 3px 9px; border-radius: 999px; background: #FEF6E7; color: #93370D; font-size: 12px; font-weight: 500">En attente</span>
+        <span style="width: 64px; text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">25 000 F</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; padding: 12px 0">
+        <div style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-width: 0">
+          <span style="font-size: 14px; font-weight: 500">Serge K. · Guide Instagram</span>
+          <span style="font-size: 12px; color: #52525B">Hier · Carte</span>
+        </div>
+        <span style="padding: 3px 9px; border-radius: 999px; background: #E6FBF6; color: #036650; font-size: 12px; font-weight: 500">Payé</span>
+        <span style="width: 64px; text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">7 500 F</span>
+      </div>
+    </div>
+  </div>
+
+  <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 72px; padding-bottom: 8px; box-sizing: border-box; background: #FFFFFF; border-top: 1px solid #E4E4E7; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 600; color: #048263; text-decoration: none">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      Accueil
+    </a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 500; color: #52525B; text-decoration: none">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      Produits
+    </a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 500; color: #52525B; text-decoration: none">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12l2 5H4z"/><path d="M4 7v13a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7"/><path d="M9 11a3 3 0 0 0 6 0"/></svg>
+      Commandes
+    </a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 500; color: #52525B; text-decoration: none">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg>
+      Portefeuille
+    </a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

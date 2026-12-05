@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Paiement en un écran</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#048263}a:hover{color:#036650}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #0A0A0A">
+
+  <header style="height: 56px; padding: 0 8px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid #F4F4F5">
+    <a href="Boutique.dc.html" aria-label="Retour" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #0A0A0A">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </a>
+    <span style="font-size: 16px; font-weight: 600">Paiement</span>
+    <span style="margin-left: auto; padding-right: 12px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: #52525B">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      Sécurisé
+    </span>
+  </header>
+
+  <div style="padding: 16px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; gap: 12px; align-items: center; padding: 12px; background: #FAFAFA; border-radius: 12px">
+      <div style="width: 48px; height: 48px; border-radius: 8px; background: #E4E4E7; flex-shrink: 0"></div>
+      <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-grow: 1">
+        <span style="font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Guide pratique : vendre sur Instagram</span>
+        <span style="font-size: 12px; color: #52525B">Studio Awa</span>
+      </div>
+      <span style="font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">7 500 F</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="pay-email" style="font-size: 14px; font-weight: 500">E-mail</label>
+      <input id="pay-email" type="email" value="koffi@gmail.com" style="height: 46px; padding: 0 12px; border: 1px solid #D4D4D8; border-radius: 8px; font: 400 15px Inter, sans-serif">
+      <span style="font-size: 12px; color: #52525B">Votre produit sera envoyé à cette adresse.</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 14px; font-weight: 500">Moyen de paiement</span>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 4px; background: #F4F4F5; border-radius: 10px">
+        <button type="button" aria-pressed="true" style="height: 40px; border: 1px solid #E4E4E7; border-radius: 7px; background: #FFFFFF; font: 600 14px Inter, sans-serif; color: #0A0A0A">Mobile Money</button>
+        <button type="button" aria-pressed="false" style="height: 40px; border: 0; border-radius: 7px; background: transparent; font: 500 14px Inter, sans-serif; color: #52525B">Carte bancaire</button>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <button type="button" aria-pressed="true" style="height: 48px; border: 1.5px solid #048263; border-radius: 8px; background: #E6FBF6; font: 600 14px Inter, sans-serif; color: #036650">MTN MoMo</button>
+      <button type="button" aria-pressed="false" style="height: 48px; border: 1px solid #D4D4D8; border-radius: 8px; background: #FFFFFF; font: 500 14px Inter, sans-serif; color: #27272A">Moov Money</button>
+      <button type="button" aria-pressed="false" style="height: 48px; border: 1px solid #D4D4D8; border-radius: 8px; background: #FFFFFF; font: 500 14px Inter, sans-serif; color: #27272A">Orange Money</button>
+      <button type="button" aria-pressed="false" style="height: 48px; border: 1px solid #D4D4D8; border-radius: 8px; background: #FFFFFF; font: 500 14px Inter, sans-serif; color: #27272A">Wave</button>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="pay-phone" style="font-size: 14px; font-weight: 500">Numéro MTN MoMo</label>
+      <div style="display: flex; height: 46px; border: 1px solid #D4D4D8; border-radius: 8px; overflow: hidden">
+        <span style="padding: 0 12px; display: flex; align-items: center; gap: 6px; background: #FAFAFA; border-right: 1px solid #E4E4E7; font-size: 15px; color: #3F3F46">+229</span>
+        <input id="pay-phone" type="tel" value="97 12 34 56" style="flex-grow: 1; min-width: 0; padding: 0 12px; border: 0; font: 400 15px Inter, sans-serif">
+      </div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 20px; background: #FFFFFF; border-top: 1px solid #E4E4E7; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between; font-size: 15px">
+      <span style="color: #3F3F46">Total</span>
+      <strong style="font-weight: 600; font-variant-numeric: tabular-nums">7 500 F CFA</strong>
+    </div>
+    <button type="button" style="height: 50px; border: 0; border-radius: 10px; background: #048263; color: #FFFFFF; font: 600 16px Inter, sans-serif">Payer 7 500 F CFA</button>
+    <span style="text-align: center; font-size: 12px; color: #52525B">Vous allez recevoir une demande de validation sur votre téléphone.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
