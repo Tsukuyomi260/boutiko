@@ -1,0 +1,7 @@
+import { createBrowserClient } from "@supabase/ssr";
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./env";
+
+/** Client Supabase pour les composants client (navigateur). Session en cookies. */
+export function createClient() {
+  return createBrowserClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+}

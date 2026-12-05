@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell } from "lucide-react";
+import { Bell, CircleUser } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 
 /** En-tête compact du téléphone : logo, boutique, notifications. */
@@ -11,13 +11,22 @@ export function MobileHeader({ store }: { store: { name: string; url: string } }
         <span className="truncate text-[15px] font-bold">{store.name}</span>
         <span className="truncate text-xs text-ink-muted">{store.url}</span>
       </Link>
-      <Link
-        href="/dashboard/notifications"
-        aria-label="Notifications"
-        className="ml-auto flex size-11 items-center justify-center rounded-xl bg-subtle text-ink"
-      >
-        <Bell aria-hidden className="size-5" strokeWidth={1.8} />
-      </Link>
+      <div className="ml-auto flex items-center gap-2">
+        <Link
+          href="/dashboard/notifications"
+          aria-label="Notifications"
+          className="flex size-11 items-center justify-center rounded-xl bg-subtle text-ink"
+        >
+          <Bell aria-hidden className="size-5" strokeWidth={1.8} />
+        </Link>
+        <Link
+          href="/dashboard/compte"
+          aria-label="Mon compte"
+          className="flex size-11 items-center justify-center rounded-xl bg-subtle text-ink"
+        >
+          <CircleUser aria-hidden className="size-5" strokeWidth={1.8} />
+        </Link>
+      </div>
     </header>
   );
 }

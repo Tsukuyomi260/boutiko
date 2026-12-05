@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { SidebarAccount, SidebarAccountSkeleton } from "@/components/dashboard/account";
 import { MobileHeader } from "@/components/dashboard/mobile-header";
 import { MobileNav } from "@/components/dashboard/mobile-nav";
 import { Sidebar } from "@/components/dashboard/sidebar";
@@ -8,7 +10,15 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
 
   return (
     <div className="flex min-h-dvh">
-      <Sidebar store={store} badges={badges} />
+      <Sidebar
+        store={store}
+        badges={badges}
+        footer={
+          <Suspense fallback={<SidebarAccountSkeleton />}>
+            <SidebarAccount />
+          </Suspense>
+        }
+      />
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileHeader store={store} />
         {/* pb : laisse la place à la barre du bas sur téléphone */}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Logo } from "@/components/ui/logo";
 import { isActive, sidebarNav } from "./nav";
@@ -9,10 +10,12 @@ import { isActive, sidebarNav } from "./nav";
 type SidebarProps = {
   store: { name: string; initials: string; url: string };
   badges: { newOrders: number };
+  /** Bas du menu (compte connecté), rendu côté serveur. */
+  footer?: ReactNode;
 };
 
 /** Menu latéral, visible à partir des écrans larges (lg). */
-export function Sidebar({ store, badges }: SidebarProps) {
+export function Sidebar({ store, badges, footer }: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -62,6 +65,8 @@ export function Sidebar({ store, badges }: SidebarProps) {
           })}
         </nav>
       ))}
+
+      {footer ? <div className="mt-auto">{footer}</div> : null}
     </aside>
   );
 }
