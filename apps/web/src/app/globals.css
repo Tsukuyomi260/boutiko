@@ -1,26 +1,56 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Boutiko — design tokens
+ * Règles : aucune ombre portée, aucun soulèvement au survol.
+ * La hiérarchie vient de la typographie, de l'espace et de bordures fines.
+ */
+@theme {
+  /* Marque */
+  --color-brand: #0d6a6a; /* principale — boutons, actions (texte blanc 6,4:1) */
+  --color-brand-hover: #0a5656;
+  --color-brand-2: #048263; /* secondaire — liens, états actifs */
+  --color-accent: #06d6a0; /* vert vif — touches visibles, graphiques. Jamais de texte blanc dessus */
+  --color-accent-ink: #053b33; /* texte posé sur le vert vif */
+  --color-tint: #e6fbf6; /* fond léger — badges, sélection */
+
+  /* Neutres */
+  --color-ink: #171717; /* texte principal */
+  --color-ink-soft: #4b5563; /* texte secondaire sur fond gris */
+  --color-ink-muted: #6b7280; /* texte secondaire sur fond blanc */
+  --color-line: #eeeeef; /* séparateurs */
+  --color-line-strong: #e2e2e4; /* bordures de champs et cartes */
+  --color-subtle: #f6f6f7; /* cartes plates grises */
+  --color-sidebar: #fafafa;
+
+  /* États */
+  --color-success: #0d6a6a;
+  --color-success-bg: #e6fbf6;
+  --color-warning: #93370d;
+  --color-warning-bg: #fef6e7;
+  --color-danger: #b42318;
+  --color-danger-bg: #fef3f2;
+
+  /* Rayons */
+  --radius-field: 10px;
+  --radius-card: 14px;
+  --radius-panel: 18px;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    @apply bg-white font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
 }
