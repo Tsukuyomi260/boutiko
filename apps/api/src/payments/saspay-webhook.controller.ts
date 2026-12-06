@@ -1,4 +1,4 @@
-import { Controller, ForbiddenException, Get, Head, Headers, HttpCode, Logger, Post, Req, type RawBodyRequest } from '@nestjs/common';
+import { Controller, Get, Head, Headers, HttpCode, Logger, Post, Req, type RawBodyRequest } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 import { Public } from '../auth/auth.guard.js';
@@ -43,12 +43,16 @@ export class SaspayWebhookController {
     @Headers('x-webhook-timestamp') timestamp?: string,
   ) {
     const raw = req.rawBody;
-    // Événement de test (création du webhook) : signé avec un secret qu'on ne connaît pas encore.
-    // Il ne déclenche rien, on peut répondre 200 sans signature valide.
-    if ((req.body as WebhookBody | undefined)?.event === 'webhook.test') return { received: true };
     if (!raw || !isValidSaspaySignature(raw, signature, timestamp, this.secret)) {
-      this.log.warn('Webhook SasPay refusé : signature invalide ou absente.');
-      throw new ForbiddenException('Signature invalide.');
+      // Jamais traité. Mais réponse 200 : à la création d'un webhook, SasPay vérifie l'adresse
+      // avec un appel signé par un secret qu'on ne connaît pas encore (format non documenté).
+      // Un vrai paiement manqué ici est rattrapé par la vérification de statut côté acheteur.
+      const event = (req.body as WebhookBody | undefined)?.event ?? '';
+      this.log.warn(
+        `Webhook SasPay non vérifié, ignoré : event=${String(event).slice(0, 40)} signature=${signature ? 'oui' : 'non'} ` +
+          `timestamp=${timestamp ?? '-'} taille=${raw?.length ?? 0} secret_configuré=${this.secret ? 'oui' : 'non'}`,
+      );
+      return { received: true, verified: false };
     }
 
     const body = req.body as WebhookBody;
