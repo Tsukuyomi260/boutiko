@@ -30,6 +30,12 @@ export class CheckoutController {
     return this.payments.start(body);
   }
 
+  @Post('promo')
+  @HttpCode(200)
+  promo(@Body() body: { storeSlug?: string; productSlug?: string; code?: string }) {
+    return this.payments.previewPromo(String(body?.storeSlug ?? ''), String(body?.productSlug ?? ''), String(body?.code ?? ''));
+  }
+
   @Get('orders/:id')
   status(@Param('id') id: string, @Query('t') token: string) {
     return this.payments.status(id, token ?? '');

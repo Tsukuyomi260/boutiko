@@ -30,6 +30,7 @@ export async function startCheckout(input: {
   country: string;
   network: string;
   otp?: string;
+  promoCode?: string;
   initiateEventId?: string;
 }): Promise<StartResult> {
   const h = await headers();
@@ -46,6 +47,7 @@ export async function startCheckout(input: {
         country: input.country,
         network: input.network,
         otp: input.otp,
+        promoCode: input.promoCode,
         tracking: {
           initiateEventId: input.initiateEventId,
           fbp: c.get("_fbp")?.value,
@@ -71,5 +73,20 @@ export async function pollOrder(orderId: string, token: string): Promise<PollRes
     return { ok: true, status: res.status, failure: res.failure };
   } catch (e) {
     return { ok: false, error: e instanceof ApiError ? e.message : "Connexion impossible." };
+  }
+}
+
+export type PromoPreview = { ok: true; code: string; discount: number; total: number; label: string } | { ok: false; error: string };
+
+/** Vérifie un code promo et renvoie la remise, avant le paiement. */
+export async function checkPromo(storeSlug: string, productSlug: string, code: string): Promise<PromoPreview> {
+  try {
+    const res = await api<{ code: string; discount: number; total: number; label: string }>("/checkout/promo", {
+      method: "POST",
+      body: { storeSlug, productSlug, code },
+    });
+    return { ok: true, ...res };
+  } catch (e) {
+    return { ok: false, error: e instanceof ApiError ? e.message : "Vérification impossible. Réessayez." };
   }
 }

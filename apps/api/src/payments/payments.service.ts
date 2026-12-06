@@ -18,6 +18,8 @@ export type CheckoutInput = {
   country: string;
   network: string;
   otp?: string;
+  /** Code promo saisi par l'acheteur (revalidé ici). */
+  promoCode?: string;
   /** Pour Meta : identifiant partagé avec le pixel, cookies, adresse IP de l'acheteur. */
   tracking?: { initiateEventId?: string; fbp?: string; fbc?: string; ip?: string; userAgent?: string; sourceUrl?: string };
 };
@@ -122,8 +124,10 @@ export class PaymentsService {
       .maybeSingle();
     if (!product || product.status !== 'published') throw new NotFoundException("Ce produit n'est plus en vente.");
 
-    const amount = Number(product.price_amount);
+    const subtotal = Number(product.price_amount);
     const currency = product.currency as string;
+    const promo = raw.promoCode ? await this.quotePromo(store.id, product.id, subtotal, currency, raw.promoCode) : null;
+    const amount = subtotal - (promo?.discount ?? 0);
     if (amount > 0 && !this.saspay.configured) throw new ServiceUnavailableException('Le paiement en ligne sera disponible très bientôt.');
 
     const isCard = input.network === CARD_NETWORK;
@@ -153,8 +157,10 @@ export class PaymentsService {
         store_id: store.id,
         customer_id: customerId,
         currency,
-        subtotal_amount: amount,
+        subtotal_amount: subtotal,
+        discount_amount: promo?.discount ?? 0,
         total_amount: amount,
+        promo_code_id: promo?.id ?? null,
         country: input.country,
         tracking,
       })
@@ -164,7 +170,7 @@ export class PaymentsService {
 
     const { error: itemError } = await this.db
       .from('order_items')
-      .insert({ order_id: order.id, product_id: product.id, product_name: product.name, unit_amount: amount, quantity: 1 });
+      .insert({ order_id: order.id, product_id: product.id, product_name: product.name, unit_amount: subtotal, quantity: 1 });
     if (itemError) throw this.fail('Création de la commande impossible', itemError);
 
     const buyer: CapiBuyer = { email: input.email, phone, country: input.country, ip: tracking.ip, userAgent: tracking.user_agent, fbp: tracking.fbp, fbc: tracking.fbc };
@@ -241,6 +247,46 @@ export class PaymentsService {
       await this.markFailed(payment.id, code, `${e.code ?? 'error'}: ${e.message}`);
       return { orderId: order.id, token: order.access_token, status: 'failed', redirectUrl: null, failure: describe(code) };
     }
+  }
+
+  /* ─── Codes promo ─────────────────────────────────────────────────────── */
+
+  /** Vérifie un code promo pour un produit et calcule la remise (unités minimales). */
+  async quotePromo(storeId: string, productId: string, subtotal: number, currency: string, rawCode: string) {
+    const code = str(rawCode, 32).toUpperCase().replace(/\s/g, '');
+    if (!/^[A-Z0-9_-]{3,32}$/.test(code)) throw new BadRequestException('Code promo invalide.');
+    const { data: p } = await this.db
+      .from('promo_codes')
+      .select('id, code, type, value, currency, product_id, max_uses, used_count, starts_at, ends_at, active')
+      .eq('store_id', storeId)
+      .eq('code', code)
+      .maybeSingle();
+    const now = Date.now();
+    if (!p || !p.active) throw new BadRequestException("Ce code promo n'existe pas ou n'est plus actif.");
+    if (p.starts_at && Date.parse(p.starts_at) > now) throw new BadRequestException("Ce code promo n'est pas encore valable.");
+    if (p.ends_at && Date.parse(p.ends_at) < now) throw new BadRequestException('Ce code promo a expiré.');
+    if (p.max_uses != null && p.used_count >= p.max_uses) throw new BadRequestException('Ce code promo a déjà été utilisé le nombre de fois prévu.');
+    if (p.product_id && p.product_id !== productId) throw new BadRequestException('Ce code promo ne concerne pas ce produit.');
+    if (p.type === 'fixed' && p.currency !== currency) throw new BadRequestException("Ce code promo n'est pas valable dans cette devise.");
+    const raw = p.type === 'percent' ? Math.round((subtotal * Number(p.value)) / 100) : Number(p.value);
+    const discount = Math.min(Math.max(raw, 0), subtotal);
+    const label = p.type === 'percent' ? `−${p.value} %` : `−${formatMoney(Number(p.value), currency)}`;
+    return { id: p.id as string, code, discount, total: subtotal - discount, label };
+  }
+
+  /** Aperçu de la remise pour la page de paiement (avant de payer). */
+  async previewPromo(storeSlug: string, productSlug: string, code: string) {
+    const { data: store } = await this.db.from('stores').select('id, status').eq('slug', str(storeSlug, 64)).maybeSingle();
+    if (!store || store.status !== 'active') throw new NotFoundException('Boutique introuvable.');
+    const { data: product } = await this.db
+      .from('products')
+      .select('id, price_amount, currency, status')
+      .eq('store_id', store.id)
+      .eq('slug', str(productSlug, 64))
+      .maybeSingle();
+    if (!product || product.status !== 'published') throw new NotFoundException('Produit introuvable.');
+    const q = await this.quotePromo(store.id, product.id, Number(product.price_amount), product.currency, code);
+    return { code: q.code, discount: q.discount, total: q.total, label: q.label };
   }
 
   /* ─── 2. Suivi par l'acheteur (page d'attente, page de remerciement) ──── */

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, CircleAlert, CreditCard, Lock, RotateCcw, Smartphone } from "lucide-react";
-import { pollOrder, startCheckout, type Failure } from "@/app/boutique/actions";
+import { checkPromo, pollOrder, startCheckout, type Failure } from "@/app/boutique/actions";
 import { LoadingDots } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import type { BuyButtonStyle } from "@/lib/buy-button";
@@ -36,8 +36,25 @@ const GIVE_UP_MS = 5 * 60_000;
 
 export function CheckoutForm({ storeSlug, basePath, defaultCountry, product, anim }: Props) {
   const router = useRouter();
-  const free = product.amount === 0;
-  const total = formatMoney(product.amount, product.currency);
+  const [promoOpen, setPromoOpen] = useState(false);
+  const [promoInput, setPromoInput] = useState("");
+  const [promo, setPromo] = useState<{ code: string; discount: number; total: number; label: string } | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [promoBusy, setPromoBusy] = useState(false);
+  const amount = promo ? promo.total : product.amount;
+  const free = amount === 0;
+  const total = formatMoney(amount, product.currency);
+
+  async function applyPromo() {
+    const code = promoInput.trim();
+    if (!code || promoBusy) return;
+    setPromoBusy(true);
+    setPromoError(null);
+    const res = await checkPromo(storeSlug, product.slug, code);
+    setPromoBusy(false);
+    if (res.ok) setPromo({ code: res.code, discount: res.discount, total: res.total, label: res.label });
+    else setPromoError(res.error);
+  }
 
   const [step, setStep] = useState<Step>("form");
   const [name, setName] = useState("");
@@ -148,7 +165,7 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product, ani
         content_ids: [product.id],
         content_type: "product",
         content_name: product.name,
-        value: product.amount / 10 ** minorUnit(product.currency),
+        value: amount / 10 ** minorUnit(product.currency),
         currency: product.currency,
         num_items: 1,
       },
@@ -164,6 +181,7 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product, ani
       country,
       network: free ? "" : network,
       otp: otp || undefined,
+      promoCode: promo?.code,
       initiateEventId,
     });
     setBusy(false);
@@ -390,6 +408,68 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product, ani
             </div>
           ) : null}
         </fieldset>
+      ) : null}
+
+      {/* Code promo */}
+      {product.amount > 0 ? (
+        <div className="flex flex-col gap-2">
+          {promo ? (
+            <div className="flex items-center justify-between gap-3 rounded-card border border-dashed border-[var(--store)] px-3 py-2.5 text-sm motion-safe:animate-fade-in">
+              <span className="flex flex-col">
+                <span className="font-semibold">
+                  Code <span className="font-mono">{promo.code}</span> · {promo.label}
+                </span>
+                <span className="text-[13px] text-ink-muted">
+                  <span className="line-through">{formatMoney(product.amount, product.currency)}</span> → <strong className="text-ink">{total}</strong>
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setPromo(null);
+                  setPromoInput("");
+                }}
+                className="text-[13px] font-semibold text-ink-muted hover:text-ink"
+              >
+                Retirer
+              </button>
+            </div>
+          ) : promoOpen ? (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex gap-2">
+                <Input
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value.toUpperCase().replace(/\s/g, ""))}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void applyPromo();
+                    }
+                  }}
+                  placeholder="CODE PROMO"
+                  aria-label="Code promo"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  invalid={Boolean(promoError)}
+                  className="font-mono tracking-wider"
+                />
+                <button
+                  type="button"
+                  onClick={() => void applyPromo()}
+                  disabled={promoBusy || !promoInput.trim()}
+                  className="pressable h-11 shrink-0 rounded-field border border-line-strong bg-white px-4 text-sm font-semibold hover:bg-sidebar disabled:opacity-60"
+                >
+                  {promoBusy ? <LoadingDots /> : "Appliquer"}
+                </button>
+              </div>
+              {promoError ? <span className="text-[13px] text-danger">{promoError}</span> : null}
+            </div>
+          ) : (
+            <button type="button" onClick={() => setPromoOpen(true)} className="w-fit text-sm font-semibold text-[var(--store)] hover:underline">
+              Vous avez un code promo ?
+            </button>
+          )}
+        </div>
       ) : null}
 
       {banner ? (
