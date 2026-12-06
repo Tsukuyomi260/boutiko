@@ -1,0 +1,39 @@
+/**
+ * Réseaux Mobile Money acceptés par SasPay, par pays (codes exacts de l'API).
+ * Source : docs.saspay.me/api-reference/reference/formats (réseaux inactifs retirés).
+ * À garder aligné avec apps/web/src/lib/payment-networks.ts.
+ */
+export const NETWORKS_BY_COUNTRY: Record<string, { dial: string; networks: string[] }> = {
+  BJ: { dial: '229', networks: ['mtn_bj', 'moov_bj', 'celtiis_bj'] },
+  CI: { dial: '225', networks: ['orange_ci', 'mtn_ci', 'moov_ci', 'wave_ci'] },
+  SN: { dial: '221', networks: ['orange_sn', 'wave_sn', 'freemoney_sn', 'wizall_sn'] },
+  TG: { dial: '228', networks: ['togocel', 'moov_tg'] },
+  BF: { dial: '226', networks: ['orange_bf', 'moov_bf'] },
+  ML: { dial: '223', networks: ['orange_ml', 'moov_ml', 'mobi_cash_ml'] },
+  NE: { dial: '227', networks: ['airtel_ne'] },
+  CM: { dial: '237', networks: ['mtn_cm', 'orange_cm'] },
+  GN: { dial: '224', networks: ['mtn_gn'] },
+  CD: { dial: '243', networks: ['vodacom_cd', 'orange_cd', 'airtel_cd'] },
+};
+
+/** Carte bancaire (Visa, Mastercard) : page sécurisée SasPay, retour sur notre site. */
+export const CARD_NETWORK = 'card';
+
+/** Réseaux qui demandent un code USSD généré par l'acheteur AVANT le paiement. */
+export const PREPAY_OTP_NETWORKS = new Set(['orange_ci', 'orange_bf']);
+
+export function isKnownNetwork(country: string, network: string): boolean {
+  if (network === CARD_NETWORK) return true;
+  return NETWORKS_BY_COUNTRY[country]?.networks.includes(network) ?? false;
+}
+
+/** Numéro au format international « +229… ». Un numéro local garde son 0 initial (Bénin : 01…). */
+export function toInternational(country: string, raw: string): string | null {
+  const dial = NETWORKS_BY_COUNTRY[country]?.dial;
+  let digits = raw.replace(/[^\d+]/g, '');
+  if (digits.startsWith('+')) digits = digits.slice(1);
+  else if (digits.startsWith('00')) digits = digits.slice(2);
+  else if (dial && !digits.startsWith(dial)) digits = dial + digits;
+  if (!/^\d{8,15}$/.test(digits)) return null;
+  return `+${digits}`;
+}

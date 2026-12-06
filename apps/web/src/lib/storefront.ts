@@ -23,6 +23,7 @@ export type PublicStore = {
   logoUrl: string | null;
   accentColor: string;
   currency: string;
+  country: string | null;
   metaPixelId: string | null;
 };
 
@@ -49,7 +50,7 @@ export type PublicProduct = PublicProductCard & {
   outline: ProductOutline;
 };
 
-const STORE_FIELDS = "id, slug, name, description, logo_url, accent_color, currency, meta_pixel_id";
+const STORE_FIELDS = "id, slug, name, description, logo_url, accent_color, currency, country, meta_pixel_id";
 const CARD_FIELDS = "id, slug, type, name, summary, cover_url, price_amount, compare_at_amount, currency";
 
 type StoreRow = {
@@ -60,6 +61,7 @@ type StoreRow = {
   logo_url: string | null;
   accent_color: string;
   currency: string;
+  country: string | null;
   meta_pixel_id: string | null;
 };
 
@@ -84,6 +86,7 @@ function toStore(r: StoreRow): PublicStore {
     logoUrl: r.logo_url,
     accentColor: r.accent_color,
     currency: r.currency,
+    country: r.country,
     metaPixelId: r.meta_pixel_id,
   };
 }

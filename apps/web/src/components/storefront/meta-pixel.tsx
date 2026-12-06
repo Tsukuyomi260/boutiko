@@ -50,12 +50,12 @@ export function trackPixel(event: string, data?: Record<string, unknown>, eventI
 }
 
 /** Événement envoyé une fois à l'affichage (ViewContent sur la page produit…). */
-export function PixelEvent({ event, data }: { event: string; data?: Record<string, unknown> }) {
+export function PixelEvent({ event, data, eventId }: { event: string; data?: Record<string, unknown>; eventId?: string }) {
   const sent = useRef(false);
   useEffect(() => {
     if (sent.current) return;
     sent.current = true;
-    trackPixel(event, data);
-  }, [event, data]);
+    trackPixel(event, data, eventId);
+  }, [event, data, eventId]);
   return null;
 }

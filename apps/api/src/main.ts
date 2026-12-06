@@ -6,6 +6,8 @@ import type { Env } from './config/env.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
+    // Corps brut conservé : la signature des webhooks SasPay se vérifie dessus.
+    rawBody: true,
   });
   const config = app.get<ConfigService<Env, true>>(ConfigService);
 

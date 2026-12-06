@@ -1,0 +1,43 @@
+/**
+ * Motifs d'échec normalisés. SasPay renvoie un message libre (attempts[].error_message) :
+ * on le classe pour l'acheteur, le vendeur et Meta (événement PaymentFailed).
+ */
+export const FAILURE_REASONS = {
+  insufficient_funds: 'Solde insuffisant',
+  cancelled: "Annulé par l'acheteur",
+  timeout: 'Pas de validation à temps',
+  declined: "Refusé par l'opérateur ou la banque",
+  invalid_number: 'Numéro ou carte invalide',
+  limit_exceeded: 'Plafond dépassé',
+  technical: 'Erreur technique',
+  unknown: 'Motif inconnu',
+} as const;
+export type FailureReason = keyof typeof FAILURE_REASONS;
+
+/** Ce que l'acheteur lit, avec quoi faire. */
+export const FAILURE_ADVICE: Record<FailureReason, string> = {
+  insufficient_funds: 'Votre solde est insuffisant. Rechargez votre compte puis réessayez.',
+  cancelled: 'Le paiement a été annulé. Vous pouvez réessayer quand vous voulez.',
+  timeout: "Le paiement n'a pas été validé à temps sur votre téléphone. Réessayez et validez dès réception.",
+  declined: "Votre opérateur ou votre banque a refusé le paiement. Réessayez ou choisissez un autre moyen.",
+  invalid_number: 'Le numéro ou la carte semble incorrect. Vérifiez-le puis réessayez.',
+  limit_exceeded: 'Vous avez atteint votre plafond de paiement. Essayez un autre moyen de paiement.',
+  technical: "Un souci technique est survenu chez l'opérateur. Réessayez dans un instant.",
+  unknown: "Le paiement n'a pas abouti. Réessayez ou choisissez un autre moyen de paiement.",
+};
+
+const RULES: [RegExp, FailureReason][] = [
+  [/insuffi|solde|balance|fund/i, 'insufficient_funds'],
+  [/annul|cancel|abandon|rejet.*client|user.*reject/i, 'cancelled'],
+  [/expir|timeout|time.?out|d[ée]lai|not.*confirm|non.*valid/i, 'timeout'],
+  [/plafond|limit|seuil|maximum/i, 'limit_exceeded'],
+  [/invalid|incorrect|inconnu|unknown.*(number|subscriber|msisdn)|num[ée]ro|msisdn|not.*registered/i, 'invalid_number'],
+  [/refus|declin|denied|reject|blocked|bloqu/i, 'declined'],
+  [/gateway|technique|technical|error|erreur|indisponible|unavailable|server/i, 'technical'],
+];
+
+export function classifyFailure(message: string | null | undefined): FailureReason {
+  if (!message) return 'unknown';
+  for (const [re, reason] of RULES) if (re.test(message)) return reason;
+  return 'unknown';
+}

@@ -59,3 +59,7 @@ $$;
 
 revoke all on function public.public_product_outline(uuid) from public;
 grant execute on function public.public_product_outline(uuid) to anon, authenticated;
+
+-- Les colonnes de stores modifiables par le vendeur sont listées une à une (voir init).
+grant update (meta_pixel_id, link_shared_at) on public.stores to authenticated;
+revoke delete, truncate, references, trigger on public.store_secrets from authenticated;

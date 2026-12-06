@@ -10,6 +10,18 @@ export type Env = {
   SUPABASE_SECRET_KEY: string;
   WEB_ORIGINS: string[];
   ROOT_DOMAIN: string;
+  /** SasPay : sandbox par défaut. Live : https://api.saspay.me/api/v1 */
+  SASPAY_API_URL: string;
+  /** Clé secrète SasPay (sk_test_… ou sk_live_…). Vide = paiement désactivé. */
+  SASPAY_SECRET_KEY: string;
+  /** Secret de signature des webhooks SasPay. */
+  SASPAY_WEBHOOK_SECRET: string;
+  /** Secret partagé avec l'app web : seules ses requêtes peuvent créer un paiement. */
+  INTERNAL_API_SECRET: string;
+  /** Clé API Resend pour les e-mails de commande. Vide = pas d'e-mail. */
+  RESEND_API_KEY: string;
+  EMAIL_FROM: string;
+  DOWNLOAD_LINK_TTL_SECONDS: number;
 };
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -32,7 +44,25 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       .map((o) => o.trim())
       .filter(Boolean),
     ROOT_DOMAIN: str('ROOT_DOMAIN', 'boutiko.org'),
+    SASPAY_API_URL: str('SASPAY_API_URL', 'https://sandbox-api.saspay.me/api/v1').replace(/\/+$/, ''),
+    SASPAY_SECRET_KEY: str('SASPAY_SECRET_KEY', ''),
+    SASPAY_WEBHOOK_SECRET: str('SASPAY_WEBHOOK_SECRET', ''),
+    INTERNAL_API_SECRET: str('INTERNAL_API_SECRET', ''),
+    RESEND_API_KEY: str('RESEND_API_KEY', ''),
+    EMAIL_FROM: str('EMAIL_FROM', 'Boutiko <commandes@boutiko.org>'),
+    DOWNLOAD_LINK_TTL_SECONDS: Number(str('DOWNLOAD_LINK_TTL_SECONDS', '300')),
   };
+
+  // Clé live sur l'adresse sandbox (ou l'inverse) : refus net, pour ne jamais mélanger.
+  if (env.SASPAY_SECRET_KEY) {
+    const live = env.SASPAY_SECRET_KEY.startsWith('sk_live_');
+    const liveUrl = !env.SASPAY_API_URL.includes('sandbox');
+    if (live !== liveUrl) {
+      throw new Error(
+        "SASPAY_SECRET_KEY et SASPAY_API_URL ne correspondent pas (clé live avec URL sandbox, ou l'inverse).",
+      );
+    }
+  }
 
   if (missing.length > 0) {
     throw new Error(

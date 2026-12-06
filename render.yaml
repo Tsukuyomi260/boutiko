@@ -33,3 +33,15 @@ services:
         sync: false
       - key: SUPABASE_SECRET_KEY
         sync: false
+      - key: SASPAY_API_URL
+        value: https://sandbox-api.saspay.me/api/v1
+      - key: SASPAY_SECRET_KEY
+        sync: false
+      - key: SASPAY_WEBHOOK_SECRET
+        sync: false
+      - key: INTERNAL_API_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: Boutiko <commandes@boutiko.org>

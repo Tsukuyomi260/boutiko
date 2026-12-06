@@ -1,0 +1,30 @@
+/**
+ * Moyens de paiement proposés à l'acheteur, par pays (codes SasPay).
+ * À garder aligné avec apps/api/src/saspay/networks.ts.
+ */
+
+export type PayNetwork = { code: string; label: string; color: string };
+
+const N = (code: string, label: string, color: string): PayNetwork => ({ code, label, color });
+
+export const PAY_COUNTRIES: { code: string; name: string; dial: string; networks: PayNetwork[] }[] = [
+  { code: "BJ", name: "Bénin", dial: "229", networks: [N("mtn_bj", "MTN MoMo", "#FFCB05"), N("moov_bj", "Moov Money", "#0A62B0"), N("celtiis_bj", "Celtiis Cash", "#0B8E45")] },
+  { code: "CI", name: "Côte d'Ivoire", dial: "225", networks: [N("orange_ci", "Orange Money", "#FF7900"), N("mtn_ci", "MTN MoMo", "#FFCB05"), N("moov_ci", "Moov Money", "#0A62B0"), N("wave_ci", "Wave", "#1DC8F2")] },
+  { code: "SN", name: "Sénégal", dial: "221", networks: [N("orange_sn", "Orange Money", "#FF7900"), N("wave_sn", "Wave", "#1DC8F2"), N("freemoney_sn", "Free Money", "#CD1E25"), N("wizall_sn", "Wizall Money", "#5B2D8E")] },
+  { code: "TG", name: "Togo", dial: "228", networks: [N("togocel", "Mixx by Yas", "#FFD100"), N("moov_tg", "Moov Money", "#0A62B0")] },
+  { code: "BF", name: "Burkina Faso", dial: "226", networks: [N("orange_bf", "Orange Money", "#FF7900"), N("moov_bf", "Moov Money", "#0A62B0")] },
+  { code: "ML", name: "Mali", dial: "223", networks: [N("orange_ml", "Orange Money", "#FF7900"), N("moov_ml", "Moov Money", "#0A62B0"), N("mobi_cash_ml", "Mobicash", "#E30613")] },
+  { code: "NE", name: "Niger", dial: "227", networks: [N("airtel_ne", "Airtel Money", "#E40000")] },
+  { code: "CM", name: "Cameroun", dial: "237", networks: [N("mtn_cm", "MTN MoMo", "#FFCB05"), N("orange_cm", "Orange Money", "#FF7900")] },
+  { code: "GN", name: "Guinée", dial: "224", networks: [N("mtn_gn", "MTN MoMo", "#FFCB05")] },
+  { code: "CD", name: "Congo (RDC)", dial: "243", networks: [N("vodacom_cd", "M-Pesa", "#E60000"), N("orange_cd", "Orange Money", "#FF7900"), N("airtel_cd", "Airtel Money", "#E40000")] },
+];
+
+export const CARD: PayNetwork = { code: "card", label: "Carte bancaire", color: "#171717" };
+
+/** Orange Money (Côte d'Ivoire, Burkina) : code de paiement à générer AVANT de payer. */
+export const PREPAY_OTP = new Set(["orange_ci", "orange_bf"]);
+
+export function payCountry(code: string | null | undefined) {
+  return PAY_COUNTRIES.find((c) => c.code === code) ?? PAY_COUNTRIES[0];
+}
