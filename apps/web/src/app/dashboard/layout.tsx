@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { SidebarAccount, SidebarAccountSkeleton } from "@/components/dashboard/account";
+import { HideOnFocus } from "@/components/dashboard/hide-on-focus";
 import { MobileHeader } from "@/components/dashboard/mobile-header";
 import { MobileNav } from "@/components/dashboard/mobile-nav";
 import { Sidebar } from "@/components/dashboard/sidebar";
@@ -35,17 +36,21 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
         }
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <MobileHeader
-          storeSlot={
-            <Suspense fallback={<HeaderStoreSkeleton />}>
-              <HeaderStore />
-            </Suspense>
-          }
-        />
+        <HideOnFocus>
+          <MobileHeader
+            storeSlot={
+              <Suspense fallback={<HeaderStoreSkeleton />}>
+                <HeaderStore />
+              </Suspense>
+            }
+          />
+        </HideOnFocus>
         {/* pb : laisse la place à la barre du bas sur téléphone */}
         <main className="flex-1 pb-24 lg:pb-0">{children}</main>
       </div>
-      <MobileNav badges={badges} />
+      <HideOnFocus>
+        <MobileNav badges={badges} />
+      </HideOnFocus>
     </div>
   );
 }

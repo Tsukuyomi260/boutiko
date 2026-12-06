@@ -36,6 +36,11 @@
   --animate-wave: wave 520ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
   --animate-shake: shake 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
   --animate-caret: caret 1s steps(1) infinite;
+  --animate-rise: rise 260ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+  --animate-dot: dot 900ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  --animate-draw: draw 420ms cubic-bezier(0.65, 0, 0.35, 1) 80ms both;
+  --animate-fade-in: fade-in 240ms ease-out both;
+  --animate-slide-in: slide-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
 
   @keyframes pop {
     0% { transform: scale(0.55); opacity: 0; }
@@ -54,6 +59,26 @@
     60% { transform: translateX(-4px); }
     80% { transform: translateX(2px); }
   }
+  @keyframes rise {
+    0% { transform: translateY(9px) scale(0.85); opacity: 0; }
+    100% { transform: translateY(0) scale(1); opacity: 1; }
+  }
+  @keyframes dot {
+    0%, 70%, 100% { transform: translateY(0); opacity: 0.6; }
+    35% { transform: translateY(-4px); opacity: 1; }
+  }
+  @keyframes draw {
+    0% { stroke-dashoffset: 1; }
+    100% { stroke-dashoffset: 0; }
+  }
+  @keyframes fade-in {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+  }
+  @keyframes slide-in {
+    0% { transform: translateX(14px); opacity: 0; }
+    100% { transform: translateX(0); opacity: 1; }
+  }
   @keyframes caret {
     0%, 100% { opacity: 1; }
     50% { opacity: 0; }
@@ -63,6 +88,32 @@
   --radius-field: 10px;
   --radius-card: 14px;
   --radius-panel: 18px;
+}
+
+/*
+ * Retour tactile des boutons : léger enfoncement à l'appui, rebond au relâchement.
+ * Pas de soulèvement ni d'ombre. Désactivé si « réduire les animations ».
+ */
+@utility pressable {
+  transition-property: transform, background-color, border-color, color, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.45);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  &:active:not(:disabled):not([aria-disabled="true"]) {
+    transform: scale(0.96);
+    transition-duration: 70ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
+/* Icône qui glisse vers l'avant au survol du bouton (flèches). */
+@utility nudge {
+  transition: transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1.45);
 }
 
 @theme inline {

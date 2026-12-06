@@ -13,14 +13,14 @@ export function MobileHeader({ storeSlot }: { storeSlot: ReactNode }) {
         <Link
           href="/dashboard/notifications"
           aria-label="Notifications"
-          className="flex size-11 items-center justify-center rounded-xl bg-subtle text-ink"
+          className="pressable flex size-11 items-center justify-center rounded-xl bg-subtle text-ink"
         >
           <Bell aria-hidden className="size-5" strokeWidth={1.8} />
         </Link>
         <Link
           href="/dashboard/compte"
           aria-label="Mon compte"
-          className="flex size-11 items-center justify-center rounded-xl bg-subtle text-ink"
+          className="pressable flex size-11 items-center justify-center rounded-xl bg-subtle text-ink"
         >
           <CircleUser aria-hidden className="size-5" strokeWidth={1.8} />
         </Link>

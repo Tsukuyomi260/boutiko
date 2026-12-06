@@ -1,0 +1,113 @@
+import { minorUnit } from "@/lib/format";
+
+export type ProductType = "file" | "course" | "service";
+export type ProductStatus = "draft" | "published" | "archived";
+
+export const PRODUCT_TYPES: Record<ProductType, { label: string; description: string }> = {
+  file: {
+    label: "Fichier à télécharger",
+    description: "Ebook, PDF, modèle, musique, pack… livré automatiquement après paiement.",
+  },
+  course: {
+    label: "Formation",
+    description: "Des leçons en vidéo ou en texte, accessibles juste après l'achat.",
+  },
+  service: {
+    label: "Service",
+    description: "Coaching, consultation, prestation : l'acheteur vous contacte après paiement.",
+  },
+};
+
+export const PRODUCT_NAME_MAX = 140;
+export const PRODUCT_SUMMARY_MAX = 300;
+export const PRODUCT_DESCRIPTION_MAX = 5000;
+export const LESSON_TITLE_MAX = 140;
+/** Prix max accepté (unités minimales) : garde-fou contre les fautes de frappe. */
+export const PRICE_MAX = 100_000_000_00;
+
+/** Libellé court de la devise affiché à côté du prix. */
+export function currencySuffix(currency: string): string {
+  switch (currency) {
+    case "XOF":
+    case "XAF":
+      return "F CFA";
+    case "GNF":
+      return "FG";
+    case "CDF":
+      return "FC";
+    default:
+      return currency;
+  }
+}
+
+const NBSP = " ";
+
+/**
+ * Nettoie la saisie d'un prix pendant la frappe et la regroupe par milliers :
+ * « 15000 » → « 15 000 ». Accepte une virgule pour les devises à centimes.
+ */
+export function formatPriceTyping(raw: string, currency: string): string {
+  const decimals = minorUnit(currency);
+  const cleaned = raw.replace(/[^\d.,]/g, "").replace(".", ",");
+  const [intPart = "", ...rest] = cleaned.split(",");
+  const intDigits = intPart.replace(/^0+(?=\d)/, "").slice(0, 12);
+  const grouped = intDigits.replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
+  if (decimals === 0 || rest.length === 0) return grouped;
+  return `${grouped || "0"},${rest.join("").slice(0, decimals)}`;
+}
+
+/** « 15 000 » → 15000 (unités minimales) ; null si vide ou invalide. */
+export function parsePrice(display: string, currency: string): number | null {
+  const decimals = minorUnit(currency);
+  const normalized = display.replace(/[\s  ]/g, "").replace(",", ".");
+  if (normalized === "") return null;
+  const value = Number(normalized);
+  if (!Number.isFinite(value) || value < 0) return null;
+  return Math.round(value * 10 ** decimals);
+}
+
+/** 15000 → « 15 000 » pour pré-remplir le champ. */
+export function priceToInput(amount: number | null | undefined, currency: string): string {
+  if (amount == null) return "";
+  const decimals = minorUnit(currency);
+  const value = amount / 10 ** decimals;
+  const [i, d] = value.toFixed(decimals).split(".");
+  const grouped = i.replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
+  return d && Number(d) !== 0 ? `${grouped},${d}` : grouped;
+}
+
+/** Taille lisible : 2,4 Mo. */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} o`;
+  const units = ["Ko", "Mo", "Go"];
+  let value = bytes / 1024;
+  let i = 0;
+  while (value >= 1024 && i < units.length - 1) {
+    value /= 1024;
+    i++;
+  }
+  return `${value.toLocaleString("fr-FR", { maximumFractionDigits: value < 10 ? 1 : 0 })}${NBSP}${units[i]}`;
+}
+
+/** Nom de fichier sûr pour le stockage, en gardant l'extension. */
+export function safeFileName(name: string): string {
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10) : "";
+  const base = (dot > 0 ? name.slice(0, dot) : name)
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return `${base || "fichier"}${ext ? `.${ext}` : ""}`;
+}
+
+/** Lien vidéo accepté : https uniquement (YouTube, Vimeo, Drive…). */
+export function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}

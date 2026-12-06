@@ -3,6 +3,7 @@ import { Plus, Settings, Trash2 } from "lucide-react";
 import { WeekBars } from "@/components/charts/week-bars";
 import { Badge, OrderStatusBadge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
+import { ButtonStatesDemo } from "@/components/ui/button-demo";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Logo } from "@/components/ui/logo";
@@ -98,6 +99,13 @@ export default function DesignSystemPage() {
           <Button size="md">Moyen</Button>
           <Button size="lg">Grand (mobile)</Button>
         </div>
+      </Section>
+
+      <Section title="Animations des boutons">
+        <p className="text-sm text-ink-muted">
+          Appuyez : le bouton s&apos;enfonce puis rebondit. Pendant l&apos;envoi, trois points ondulent ; une fois fini, une coche se dessine.
+        </p>
+        <ButtonStatesDemo />
       </Section>
 
       <Section title="Champs">

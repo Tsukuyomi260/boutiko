@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Mail } from "lucide-react";
+import { ArrowLeft, ArrowRight, Mail } from "lucide-react";
 import type { AuthError } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -144,8 +144,9 @@ export function LoginForm() {
           autoFocus
           required
         />
-        <Button type="submit" size="lg" disabled={pending || email.trim() === ""}>
-          {pending ? "Envoi du code…" : "Recevoir mon code"}
+        <Button type="submit" size="lg" state={pending ? "loading" : "idle"} disabled={email.trim() === ""}>
+          Recevoir mon code
+          <ArrowRight aria-hidden className="nudge" strokeWidth={2.2} />
         </Button>
         <p className="text-center text-[13px] text-ink-muted">
           Nouveau sur Boutiko ? Votre compte est créé automatiquement.
@@ -168,7 +169,7 @@ export function LoginForm() {
           setStep("email");
           setError(undefined);
         }}
-        className="-ml-2 flex h-11 w-fit items-center gap-1.5 rounded-field px-2 text-sm font-medium text-ink-soft hover:bg-subtle hover:text-ink"
+        className="pressable -ml-2 flex h-11 w-fit items-center gap-1.5 rounded-field px-2 text-sm font-medium text-ink-soft hover:bg-subtle hover:text-ink"
       >
         <ArrowLeft aria-hidden className="size-4" />
         Changer d&apos;e-mail
@@ -207,8 +208,13 @@ export function LoginForm() {
         ) : null}
       </div>
 
-      <Button type="submit" size="lg" disabled={pending || verified || code.length !== CODE_LENGTH}>
-        {verified ? "Connecté" : pending ? "Vérification…" : "Se connecter"}
+      <Button
+        type="submit"
+        size="lg"
+        state={verified ? "success" : pending ? "loading" : "idle"}
+        disabled={code.length !== CODE_LENGTH}
+      >
+        Se connecter
       </Button>
 
       <div className="text-center text-sm text-ink-muted">
@@ -219,7 +225,7 @@ export function LoginForm() {
             type="button"
             onClick={() => void sendCode()}
             disabled={pending}
-            className="h-11 rounded-field px-3 font-semibold text-brand-2 hover:bg-subtle"
+            className="pressable h-11 rounded-field px-3 font-semibold text-brand-2 hover:bg-subtle"
           >
             Renvoyer le code
           </button>

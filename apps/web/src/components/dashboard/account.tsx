@@ -9,7 +9,7 @@ export function SignOutButton({ className }: { className?: string }) {
       <button
         type="submit"
         className={cn(
-          "flex h-10 w-full items-center gap-2.5 rounded-[8px] px-2.5 text-sm font-medium text-ink-soft transition-colors hover:bg-subtle hover:text-ink",
+          "pressable flex h-10 w-full items-center gap-2.5 rounded-[8px] px-2.5 text-sm font-medium text-ink-soft hover:bg-subtle hover:text-ink",
           className,
         )}
       >

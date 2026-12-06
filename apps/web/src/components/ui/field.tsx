@@ -28,10 +28,12 @@ type FieldProps = Omit<InputProps, "id" | "prefix"> & {
   error?: string;
   /** Élément collé à gauche du champ, ex. « +229 ». */
   prefix?: ReactNode;
+  /** Élément collé à droite du champ, ex. « F CFA ». */
+  suffix?: ReactNode;
 };
 
 /** Champ complet : libellé + saisie + aide ou erreur, reliés pour l'accessibilité. */
-export function Field({ label, hint, error, prefix, className, ...props }: FieldProps) {
+export function Field({ label, hint, error, prefix, suffix, className, ...props }: FieldProps) {
   const id = useId();
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
 
@@ -40,16 +42,18 @@ export function Field({ label, hint, error, prefix, className, ...props }: Field
       <label htmlFor={id} className="text-sm font-medium text-ink">
         {label}
       </label>
-      {prefix ? (
+      {prefix || suffix ? (
         <div
           className={cn(
             "flex h-11 overflow-hidden rounded-field border border-line-strong bg-white transition-colors focus-within:border-brand",
             error && "border-danger focus-within:border-danger",
           )}
         >
-          <span className="flex items-center border-r border-line bg-sidebar px-3 text-base text-ink-soft">
-            {prefix}
-          </span>
+          {prefix ? (
+            <span className="flex items-center border-r border-line bg-sidebar px-3 text-base text-ink-soft">
+              {prefix}
+            </span>
+          ) : null}
           <input
             id={id}
             aria-invalid={error ? true : undefined}
@@ -57,6 +61,9 @@ export function Field({ label, hint, error, prefix, className, ...props }: Field
             className="h-full min-w-0 flex-1 bg-transparent px-3 text-base text-ink outline-none placeholder:text-ink-muted"
             {...props}
           />
+          {suffix ? (
+            <span className="flex shrink-0 items-center pr-3 text-[15px] font-medium text-ink-muted">{suffix}</span>
+          ) : null}
         </div>
       ) : (
         <Input id={id} invalid={Boolean(error)} aria-describedby={describedBy} {...props} />

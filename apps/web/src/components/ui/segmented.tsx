@@ -29,7 +29,7 @@ export function Segmented<T extends string>({ options, defaultValue, onChange, a
               onChange?.(o.value);
             }}
             className={cn(
-              "h-9 rounded-[8px] px-3 text-[13px] transition-colors",
+              "pressable h-9 rounded-[8px] px-3 text-[13px]",
               active ? "bg-ink font-semibold text-white" : "font-medium text-ink-muted hover:bg-subtle hover:text-ink",
             )}
           >

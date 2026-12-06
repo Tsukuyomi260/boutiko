@@ -52,7 +52,7 @@ export default function DashboardPage() {
           <Link
             href="/dashboard/notifications"
             aria-label="Notifications"
-            className="flex size-11 items-center justify-center rounded-field border border-line-strong text-ink transition-colors hover:bg-sidebar"
+            className="pressable flex size-11 items-center justify-center rounded-field border border-line-strong text-ink hover:bg-sidebar"
           >
             <Bell aria-hidden className="size-5" strokeWidth={1.8} />
           </Link>

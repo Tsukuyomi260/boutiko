@@ -24,7 +24,7 @@ export function MobileNav({ badges }: { badges: { newOrders: number } }) {
         href={item.href}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "relative flex flex-col items-center justify-center gap-1 text-[11px]",
+          "pressable relative flex flex-col items-center justify-center gap-1 text-[11px]",
           active ? "font-bold text-brand" : "font-medium text-ink-muted",
         )}
       >
@@ -56,7 +56,7 @@ export function MobileNav({ badges }: { badges: { newOrders: number } }) {
       <Link
         href={ADD_PRODUCT_HREF}
         aria-label="Ajouter un produit"
-        className="flex size-[52px] items-center justify-center justify-self-center rounded-2xl bg-accent text-accent-ink transition-colors hover:bg-[#05c493]"
+        className="pressable flex size-[52px] items-center justify-center justify-self-center rounded-2xl bg-accent text-accent-ink hover:bg-[#05c493] active:[&_svg]:rotate-90 [&_svg]:transition-transform [&_svg]:duration-300"
       >
         <Plus aria-hidden className="size-6" strokeWidth={2.5} />
       </Link>

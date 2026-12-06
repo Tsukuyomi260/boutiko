@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { Check, Copy, ImagePlus, Loader2, X } from "lucide-react";
+import { ArrowRight, Check, Copy, ImagePlus, Loader2, X } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, SelectField } from "@/components/ui/field";
 import { StoreAvatar } from "@/components/store/store-avatar";
@@ -322,7 +322,7 @@ export function StoreWizard({ initial, initialStep }: { initial: WizardInitial; 
                   <button
                     type="button"
                     onClick={() => setEditingSlug(true)}
-                    className="-mr-2 h-8 shrink-0 rounded-[8px] px-2 text-[13px] font-semibold text-brand-2 hover:bg-subtle"
+                    className="pressable -mr-2 h-8 shrink-0 rounded-[8px] px-2 text-[13px] font-semibold text-brand-2 hover:bg-subtle"
                   >
                     Modifier
                   </button>
@@ -355,7 +355,7 @@ export function StoreWizard({ initial, initialStep }: { initial: WizardInitial; 
                 <div className="flex flex-col items-start gap-1">
                   <label
                     className={cn(
-                      "inline-flex h-11 cursor-pointer items-center gap-2 rounded-field border border-line-strong bg-white px-4 text-sm font-semibold text-ink transition-colors hover:bg-sidebar has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
+                      "pressable inline-flex h-11 cursor-pointer items-center gap-2 rounded-field border border-line-strong bg-white px-4 text-sm font-semibold text-ink transition-colors hover:bg-sidebar has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
                       uploading && "pointer-events-none text-ink-muted",
                     )}
                   >
@@ -376,7 +376,7 @@ export function StoreWizard({ initial, initialStep }: { initial: WizardInitial; 
                     <button
                       type="button"
                       onClick={() => setLogoUrl(null)}
-                      className="h-8 rounded-[8px] px-1 text-[13px] font-medium text-ink-muted hover:text-ink"
+                      className="pressable h-8 rounded-[8px] px-1 text-[13px] font-medium text-ink-muted hover:text-ink"
                     >
                       Retirer le logo
                     </button>
@@ -403,7 +403,7 @@ export function StoreWizard({ initial, initialStep }: { initial: WizardInitial; 
                     <label
                       key={c.value}
                       className={cn(
-                        "flex h-12 cursor-pointer items-center justify-center rounded-field border transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
+                        "pressable flex h-12 cursor-pointer items-center justify-center rounded-field border has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
                         selected ? "border-ink" : "border-line-strong hover:border-[#c9c9cd]",
                       )}
                     >
@@ -495,9 +495,11 @@ export function StoreWizard({ initial, initialStep }: { initial: WizardInitial; 
             type="submit"
             size="lg"
             className="flex-1"
-            disabled={pending || uploading || (step === 2 && (slugStatus === "checking" || slugStatus === "empty"))}
+            state={pending ? "loading" : "idle"}
+            disabled={uploading || (step === 2 && (slugStatus === "checking" || slugStatus === "empty"))}
           >
-            {pending ? "Enregistrement…" : step === TOTAL ? "Terminer" : "Continuer"}
+            {step === TOTAL ? "Terminer" : "Continuer"}
+            {step === TOTAL ? null : <ArrowRight aria-hidden className="nudge" strokeWidth={2.2} />}
           </Button>
         </div>
       </div>
@@ -664,7 +666,7 @@ function DoneScreen({ name, slug, color, logoUrl }: { name: string; slug: string
             href={whatsapp}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-field bg-[#25D366] px-4 text-sm font-semibold text-[#073b1d] transition-colors hover:bg-[#20bd5a]"
+            className="pressable inline-flex h-11 items-center justify-center gap-2 rounded-field bg-[#25D366] px-4 text-sm font-semibold text-[#073b1d] transition-colors hover:bg-[#20bd5a]"
           >
             WhatsApp
           </a>

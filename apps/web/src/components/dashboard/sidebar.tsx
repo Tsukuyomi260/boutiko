@@ -41,7 +41,7 @@ export function Sidebar({ storeCard, badges, footer }: SidebarProps) {
                 aria-current={active ? "page" : undefined}
                 target={item.external ? "_blank" : undefined}
                 className={cn(
-                  "flex h-10 items-center gap-2.5 rounded-[8px] px-2.5 text-sm transition-colors",
+                  "pressable flex h-10 items-center gap-2.5 rounded-[8px] px-2.5 text-sm",
                   active ? "bg-[#ececee] font-semibold text-ink" : "font-medium text-ink-soft hover:bg-subtle hover:text-ink",
                 )}
               >
