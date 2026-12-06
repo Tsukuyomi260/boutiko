@@ -156,10 +156,18 @@ export async function createTelegramLink(): Promise<SettingsResult<{ url: string
   if (!ctx) return fail("Votre session a expiré. Reconnectez-vous.");
   const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 8);
   const expires = new Date(Date.now() + 30 * 60_000).toISOString();
-  const { error } = await ctx.supabase
+  // Mise à jour d'abord, création si la ligne n'existe pas (le vendeur n'a pas le droit de réécrire store_id).
+  const values = { link_token: token, link_token_expires_at: expires, updated_at: new Date().toISOString() };
+  const { data: updated, error: updateError } = await ctx.supabase
     .from("store_notification_settings")
-    .upsert({ store_id: ctx.store.id, link_token: token, link_token_expires_at: expires, updated_at: new Date().toISOString() }, { onConflict: "store_id" });
-  if (error) return fail(GENERIC);
+    .update(values)
+    .eq("store_id", ctx.store.id)
+    .select("store_id");
+  if (updateError) return fail(GENERIC);
+  if (!updated?.length) {
+    const { error } = await ctx.supabase.from("store_notification_settings").insert({ store_id: ctx.store.id, ...values });
+    if (error) return fail(GENERIC);
+  }
   return { ok: true, data: { url: `https://t.me/${BOT}?start=${token}` } };
 }
 

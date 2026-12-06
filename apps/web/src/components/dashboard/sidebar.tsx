@@ -57,6 +57,8 @@ function NavLinks({ pathname, badges }: { pathname: string | null; badges: Sideb
               href={item.href}
               aria-current={active ? "page" : undefined}
               target={item.external ? "_blank" : undefined}
+              // Lien qui redirige vers un autre domaine (la boutique) : pas de préchargement.
+              prefetch={item.external ? false : undefined}
               className={cn(
                 "pressable flex h-10 items-center gap-2.5 rounded-[8px] px-2.5 text-sm",
                 active ? "bg-[#ececee] font-semibold text-ink" : "font-medium text-ink-soft hover:bg-subtle hover:text-ink",
