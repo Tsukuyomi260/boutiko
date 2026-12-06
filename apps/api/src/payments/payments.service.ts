@@ -7,6 +7,7 @@ import { classifyFailure, FAILURE_ADVICE, FAILURE_REASONS, type FailureReason } 
 import { CARD_NETWORK, isKnownNetwork, PREPAY_OTP_NETWORKS, toInternational } from '../saspay/networks.js';
 import { SaspayClient, SaspayError, type SaspayStatus } from '../saspay/saspay.client.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
+import { tg, TelegramService } from '../telegram/telegram.service.js';
 import { formatMoney, minorUnit } from './money.js';
 
 export type CheckoutInput = {
@@ -75,6 +76,7 @@ export class PaymentsService {
     private readonly saspay: SaspayClient,
     private readonly email: EmailService,
     private readonly meta: MetaCapiService,
+    private readonly telegram: TelegramService,
     config: ConfigService<Env, true>,
   ) {
     this.rootDomain = config.get('ROOT_DOMAIN', { infer: true });
@@ -442,9 +444,16 @@ export class PaymentsService {
 
     // Meta : échec avec son motif.
     const { data: order } = await this.db.from('orders').select('tracking, country, customer_id').eq('id', p.order_id).single();
-    const { data: customer } = await this.db.from('customers').select('email, phone').eq('id', order?.customer_id).maybeSingle();
+    const { data: customer } = await this.db.from('customers').select('email, phone, full_name').eq('id', order?.customer_id).maybeSingle();
     const { data: items } = await this.db.from('order_items').select('product_id, product_name').eq('order_id', p.order_id);
     const tr = (order?.tracking ?? {}) as Record<string, string | undefined>;
+    void this.telegram.notifyStore(
+      p.store_id,
+      'failure',
+      `⚠️ <b>Paiement échoué</b> · ${tg(FAILURE_REASONS[reason])}
+${tg(customer?.full_name ?? customer?.email ?? 'Client')} · ${tg(formatMoney(Number(p.amount), p.currency))}
+${tg((items ?? []).map((i) => i.product_name).join(', '))}`,
+    );
     void this.meta.send(p.store_id, {
       name: 'PaymentFailed',
       id: `payfail_${paymentId}`,
@@ -519,6 +528,15 @@ export class PaymentsService {
           }),
         });
       }
+
+      // Telegram : alerte du vendeur.
+      void this.telegram.notifyStore(
+        order.store_id,
+        'sale',
+        `💰 <b>Nouvelle vente : ${tg(total)}</b>
+${tg(names)}
+${tg(customer.full_name ?? customer.email)} · commande n° ${order.number}`,
+      );
 
       // Meta : vente terminée (même event_id que le pixel de la page de remerciement).
       void this.meta.send(order.store_id, {

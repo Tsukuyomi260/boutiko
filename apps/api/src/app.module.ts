@@ -15,6 +15,9 @@ import { OrdersController } from './payments/orders.controller.js';
 import { PaymentsService } from './payments/payments.service.js';
 import { SaspayWebhookController } from './payments/saspay-webhook.controller.js';
 import { SaspayClient } from './saspay/saspay.client.js';
+import { PayoutNotifyController } from './telegram/payout-notify.controller.js';
+import { TelegramWebhookController } from './telegram/telegram-webhook.controller.js';
+import { TelegramService } from './telegram/telegram.service.js';
 import { SupabaseService } from './supabase/supabase.service.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -31,11 +34,12 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       serviceId: 'api',
     }),
   ],
-  controllers: [AppController, MeController, CheckoutController, SaspayWebhookController, OrdersController],
+  controllers: [AppController, MeController, CheckoutController, SaspayWebhookController, OrdersController, TelegramWebhookController, PayoutNotifyController],
   providers: [
     JwtVerifier,
     SupabaseService,
     SaspayClient,
+    TelegramService,
     EmailService,
     MetaCapiService,
     PaymentsService,

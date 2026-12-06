@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type CSSProperties, type ReactNode } from "react";
-import { ChevronRight, ExternalLink, Megaphone, MousePointerClick, Palette, UserRound } from "lucide-react";
+import { ChevronRight, ExternalLink, Megaphone, MousePointerClick, Palette, Send, ShieldCheck, UserRound } from "lucide-react";
 import { StoreAvatar } from "@/components/store/store-avatar";
 import { VerifiedBadge } from "@/components/storefront/verified-badge";
 import { CopyButton } from "@/components/ui/share-buttons";
+import { isAdmin } from "@/lib/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { BUY_BUTTON_STYLES, isBuyButtonStyle } from "@/lib/buy-button";
 import { cn } from "@/lib/cn";
@@ -27,12 +28,13 @@ export default function SettingsPage() {
 }
 
 async function Bento() {
-  const [store, user] = await Promise.all([getMyStore(), getCurrentUser()]);
+  const [store, user, admin] = await Promise.all([getMyStore(), getCurrentUser(), isAdmin()]);
   if (!store) return null;
   const supabase = await createClient();
-  const [{ data: row }, { data: secrets }] = await Promise.all([
+  const [{ data: row }, { data: secrets }, { data: notif }] = await Promise.all([
     supabase.from("stores").select("meta_pixel_id, buy_button_style").eq("id", store.id).single(),
     supabase.from("store_secrets").select("meta_capi_token").eq("store_id", store.id).maybeSingle(),
+    supabase.from("store_notification_settings").select("telegram_chat_id, telegram_username").eq("store_id", store.id).maybeSingle(),
   ]);
   const url = storeUrl(store.slug);
   const anim = isBuyButtonStyle(row?.buy_button_style) ? row.buy_button_style : "fleche";
@@ -96,6 +98,20 @@ async function Bento() {
           {meta ?? "Non configuré"}
         </span>
       </Tile>
+
+      {/* Telegram */}
+      <Tile href="/dashboard/parametres/telegram" icon={<Send />} title="Notifications Telegram" className="col-span-2 sm:col-span-1">
+        <span className={cn("flex items-center gap-1.5 text-[13px]", notif?.telegram_chat_id ? "font-semibold text-brand" : "text-ink-muted")}>
+          <span aria-hidden className={cn("size-2 rounded-full", notif?.telegram_chat_id ? "bg-accent" : "bg-line-strong")} />
+          {notif?.telegram_chat_id ? `Connecté${notif.telegram_username ? ` · @${notif.telegram_username}` : ""}` : "Non connecté"}
+        </span>
+      </Tile>
+
+      {admin ? (
+        <Tile href="/admin" icon={<ShieldCheck />} title="Administration" className="col-span-2 sm:col-span-1">
+          <span className="text-[13px] text-ink-muted">Retraits, boutiques, chiffres de la plateforme</span>
+        </Tile>
+      ) : null}
 
       {/* Compte */}
       <Tile href="/dashboard/compte" icon={<UserRound />} title="Mon compte" className="col-span-2 sm:col-span-1">

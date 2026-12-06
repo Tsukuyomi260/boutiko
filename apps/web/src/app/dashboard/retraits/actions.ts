@@ -7,6 +7,7 @@ import { getMyStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
 import { minPayout } from "@/lib/wallet";
 import { formatMoney } from "@/lib/format";
+import { notifyPayout } from "@/lib/notify";
 
 type Fail = { ok: false; error: string; field?: "amount" | "network" | "phone" | "holder" };
 export type PayoutResult = { ok: true } | Fail;
@@ -34,7 +35,7 @@ export async function requestPayout(input: { amount: string; country: string; ne
   if (holder.length < 3 || holder.length > 80) return fail("Indiquez le nom du titulaire du compte.", "holder");
 
   const supabase = await createClient();
-  const { error } = await supabase.rpc("request_payout", {
+  const { data: payoutId, error } = await supabase.rpc("request_payout", {
     p_store_id: store.id,
     p_amount: amount,
     p_currency: store.currency,
@@ -46,6 +47,7 @@ export async function requestPayout(input: { amount: string; country: string; ne
     if (/propriétaire/i.test(error.message)) return fail("Seul le propriétaire de la boutique peut retirer.");
     return fail("La demande n'a pas pu être enregistrée. Réessayez.");
   }
+  if (typeof payoutId === "string") await notifyPayout(payoutId);
   return { ok: true };
 }
 
@@ -55,5 +57,6 @@ export async function cancelPayout(id: string): Promise<PayoutResult> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("cancel_payout", { p_payout_id: id });
   if (error) return fail(/traitement/i.test(error.message) ? "Ce retrait est déjà en cours de traitement." : "Annulation impossible. Réessayez.");
+  await notifyPayout(id);
   return { ok: true };
 }

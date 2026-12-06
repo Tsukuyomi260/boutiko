@@ -45,3 +45,13 @@ services:
         sync: false
       - key: EMAIL_FROM
         value: Boutiko <commandes@boutiko.org>
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        value: Boutikobot
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: TELEGRAM_ADMIN_CHAT_ID
+        sync: false
+      - key: PUBLIC_API_URL
+        value: https://boutiko.onrender.com

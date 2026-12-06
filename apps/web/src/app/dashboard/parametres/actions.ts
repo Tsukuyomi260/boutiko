@@ -145,3 +145,40 @@ export async function saveAppearanceSettings(input: {
   updateTag(storeTag(ctx.store.slug));
   return { ok: true, data: null };
 }
+
+/* ─── Notifications Telegram ─────────────────────────────────────────────── */
+
+const BOT = (process.env.NEXT_PUBLIC_TELEGRAM_BOT ?? "Boutikobot").replace(/^@/, "");
+
+/** Lien de connexion au bot, valable 30 minutes. */
+export async function createTelegramLink(): Promise<SettingsResult<{ url: string }>> {
+  const ctx = await context();
+  if (!ctx) return fail("Votre session a expiré. Reconnectez-vous.");
+  const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 8);
+  const expires = new Date(Date.now() + 30 * 60_000).toISOString();
+  const { error } = await ctx.supabase
+    .from("store_notification_settings")
+    .upsert({ store_id: ctx.store.id, link_token: token, link_token_expires_at: expires, updated_at: new Date().toISOString() }, { onConflict: "store_id" });
+  if (error) return fail(GENERIC);
+  return { ok: true, data: { url: `https://t.me/${BOT}?start=${token}` } };
+}
+
+export async function saveTelegramPrefs(prefs: { sales: boolean; failures: boolean; payouts: boolean }): Promise<SettingsResult> {
+  const ctx = await context();
+  if (!ctx) return fail("Votre session a expiré. Reconnectez-vous.");
+  const { error } = await ctx.supabase
+    .from("store_notification_settings")
+    .update({ notify_sales: Boolean(prefs.sales), notify_failures: Boolean(prefs.failures), notify_payouts: Boolean(prefs.payouts), updated_at: new Date().toISOString() })
+    .eq("store_id", ctx.store.id);
+  return error ? fail(GENERIC) : { ok: true, data: null };
+}
+
+export async function disconnectTelegram(): Promise<SettingsResult> {
+  const ctx = await context();
+  if (!ctx) return fail("Votre session a expiré. Reconnectez-vous.");
+  const { error } = await ctx.supabase
+    .from("store_notification_settings")
+    .update({ telegram_chat_id: null, telegram_username: null, telegram_linked_at: null, updated_at: new Date().toISOString() })
+    .eq("store_id", ctx.store.id);
+  return error ? fail(GENERIC) : { ok: true, data: null };
+}

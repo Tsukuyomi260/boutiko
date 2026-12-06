@@ -22,6 +22,15 @@ export type Env = {
   RESEND_API_KEY: string;
   EMAIL_FROM: string;
   DOWNLOAD_LINK_TTL_SECONDS: number;
+  /** Bot Telegram des notifications (jeton BotFather). Vide = notifications Telegram désactivées. */
+  TELEGRAM_BOT_TOKEN: string;
+  TELEGRAM_BOT_USERNAME: string;
+  /** Secret vérifié sur chaque appel du webhook Telegram. */
+  TELEGRAM_WEBHOOK_SECRET: string;
+  /** Chat de l'administrateur : alertes de demandes de retrait. */
+  TELEGRAM_ADMIN_CHAT_ID: string;
+  /** Adresse publique de cette API (webhook Telegram). */
+  PUBLIC_API_URL: string;
 };
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -51,6 +60,11 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     RESEND_API_KEY: str('RESEND_API_KEY', ''),
     EMAIL_FROM: str('EMAIL_FROM', 'Boutiko <commandes@boutiko.org>'),
     DOWNLOAD_LINK_TTL_SECONDS: Number(str('DOWNLOAD_LINK_TTL_SECONDS', '300')),
+    TELEGRAM_BOT_TOKEN: str('TELEGRAM_BOT_TOKEN', ''),
+    TELEGRAM_BOT_USERNAME: str('TELEGRAM_BOT_USERNAME', 'Boutikobot').replace(/^@/, ''),
+    TELEGRAM_WEBHOOK_SECRET: str('TELEGRAM_WEBHOOK_SECRET', ''),
+    TELEGRAM_ADMIN_CHAT_ID: str('TELEGRAM_ADMIN_CHAT_ID', ''),
+    PUBLIC_API_URL: str('PUBLIC_API_URL', 'https://boutiko.onrender.com').replace(/\/+$/, ''),
   };
 
   // Clé live sur l'adresse sandbox (ou l'inverse) : refus net, pour ne jamais mélanger.
