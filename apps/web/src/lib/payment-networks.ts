@@ -3,9 +3,21 @@
  * À garder aligné avec apps/api/src/saspay/networks.ts.
  */
 
-export type PayNetwork = { code: string; label: string; color: string };
+/** brand : nom du fichier logo dans /public/payment-logos (sans extension). */
+export type PayNetwork = { code: string; label: string; color: string; brand: string };
 
-const N = (code: string, label: string, color: string): PayNetwork => ({ code, label, color });
+const BRANDS: Record<string, string> = {
+  togocel: "mixx",
+  mobi_cash_ml: "mobicash",
+  freemoney_sn: "free",
+  vodacom_cd: "mpesa",
+};
+const N = (code: string, label: string, color: string): PayNetwork => ({
+  code,
+  label,
+  color,
+  brand: BRANDS[code] ?? code.split("_")[0],
+});
 
 export const PAY_COUNTRIES: { code: string; name: string; dial: string; networks: PayNetwork[] }[] = [
   { code: "BJ", name: "Bénin", dial: "229", networks: [N("mtn_bj", "MTN MoMo", "#FFCB05"), N("moov_bj", "Moov Money", "#0A62B0"), N("celtiis_bj", "Celtiis Cash", "#0B8E45")] },
@@ -20,7 +32,7 @@ export const PAY_COUNTRIES: { code: string; name: string; dial: string; networks
   { code: "CD", name: "Congo (RDC)", dial: "243", networks: [N("vodacom_cd", "M-Pesa", "#E60000"), N("orange_cd", "Orange Money", "#FF7900"), N("airtel_cd", "Airtel Money", "#E40000")] },
 ];
 
-export const CARD: PayNetwork = { code: "card", label: "Carte bancaire", color: "#171717" };
+export const CARD: PayNetwork = { code: "card", label: "Carte bancaire", color: "#171717", brand: "card" };
 
 /** Orange Money (Côte d'Ivoire, Burkina) : code de paiement à générer AVANT de payer. */
 export const PREPAY_OTP = new Set(["orange_ci", "orange_bf"]);

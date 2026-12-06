@@ -9,7 +9,10 @@ import { Field, Input } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
 import { formatMoney, minorUnit } from "@/lib/format";
 import { CARD, PAY_COUNTRIES, payCountry, PREPAY_OTP, type PayNetwork } from "@/lib/payment-networks";
+import { CountryPicker } from "./country-picker";
+import { Flag } from "./flag";
 import { trackPixel } from "./meta-pixel";
+import { NetworkLogo } from "./network-logo";
 
 type Props = {
   storeSlug: string;
@@ -300,23 +303,13 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product }: P
         <fieldset className="flex flex-col gap-4">
           <legend className="mb-3 text-[17px] font-bold">Paiement</legend>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Pays</span>
-            <select
-              value={country}
-              onChange={(e) => {
-                setCountry(e.target.value);
-                if (network !== CARD.code) setNetwork("");
-              }}
-              className="h-11 rounded-field border border-line-strong bg-white px-3 text-base focus:border-brand focus:outline-none"
-            >
-              {PAY_COUNTRIES.map((p) => (
-                <option key={p.code} value={p.code}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CountryPicker
+            value={country}
+            onChange={(code) => {
+              setCountry(code);
+              if (network !== CARD.code) setNetwork("");
+            }}
+          />
 
           <div className="flex flex-col gap-2" role="radiogroup" aria-label="Moyen de paiement">
             <span className="text-sm font-medium">Moyen de paiement</span>
@@ -339,11 +332,7 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product }: P
                       n.code === CARD.code && "col-span-2",
                     )}
                   >
-                    {n.code === CARD.code ? (
-                      <CreditCard aria-hidden className="size-5 shrink-0 text-ink-soft" strokeWidth={1.8} />
-                    ) : (
-                      <span aria-hidden className="size-3.5 shrink-0 rounded-full ring-1 ring-black/10" style={{ background: n.color }} />
-                    )}
+                    <NetworkLogo network={n} />
                     <span className="min-w-0 flex-1 leading-tight">
                       {n.label}
                       {n.code === CARD.code ? <span className="block text-xs font-normal text-ink-muted">Visa, Mastercard</span> : null}
@@ -366,7 +355,11 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product }: P
             inputMode="tel"
             autoComplete="tel-national"
             placeholder={c.code === "BJ" ? "01 97 00 00 00" : "07 00 00 00 00"}
-            prefix={`+${c.dial}`}
+            prefix={
+              <span className="flex items-center gap-1.5">
+                <Flag code={c.code} />+{c.dial}
+              </span>
+            }
             value={phone}
             onChange={(e) => setPhone(e.target.value.replace(/[^\d\s]/g, ""))}
             error={errors.phone}
