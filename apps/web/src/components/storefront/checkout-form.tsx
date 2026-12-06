@@ -6,12 +6,14 @@ import { ArrowLeft, Check, CircleAlert, CreditCard, Lock, RotateCcw, Smartphone 
 import { pollOrder, startCheckout, type Failure } from "@/app/boutique/actions";
 import { LoadingDots } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import type { BuyButtonStyle } from "@/lib/buy-button";
 import { cn } from "@/lib/cn";
 import { formatMoney, minorUnit } from "@/lib/format";
 import { CARD, PAY_COUNTRIES, payCountry, PREPAY_OTP, type PayNetwork } from "@/lib/payment-networks";
 import { CountryPicker } from "./country-picker";
 import { Flag } from "./flag";
 import { trackPixel } from "./meta-pixel";
+import { BuyButton } from "./buy-button";
 import { NetworkLogo } from "./network-logo";
 
 type Props = {
@@ -20,6 +22,8 @@ type Props = {
   basePath: string;
   defaultCountry: string | null;
   product: { id: string; slug: string; name: string; amount: number; currency: string };
+  /** Animation du bouton choisie par le vendeur. */
+  anim: BuyButtonStyle;
 };
 
 type Step = "form" | "waiting" | "redirect" | "failed";
@@ -30,7 +34,7 @@ const BUYER_KEY = "boutiko:buyer";
 const POLL_MS = 3000;
 const GIVE_UP_MS = 5 * 60_000;
 
-export function CheckoutForm({ storeSlug, basePath, defaultCountry, product }: Props) {
+export function CheckoutForm({ storeSlug, basePath, defaultCountry, product, anim }: Props) {
   const router = useRouter();
   const free = product.amount === 0;
   const total = formatMoney(product.amount, product.currency);
@@ -396,22 +400,16 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product }: P
       ) : null}
 
       <div className="flex flex-col gap-3">
-        <button
+        <BuyButton
           type="submit"
+          anim={anim}
           disabled={busy}
-          aria-busy={busy}
-          className="pressable flex h-[56px] w-full items-center justify-center gap-2 rounded-[12px] text-base font-bold text-white transition-[filter] hover:brightness-110 disabled:opacity-90"
-          style={{ background: "var(--store)" }}
+          hideArrow={busy}
+          className="h-[56px]"
+          icon={busy ? null : <Lock aria-hidden className="size-[18px]" strokeWidth={2.4} />}
         >
-          {busy ? (
-            <LoadingDots />
-          ) : (
-            <>
-              <Lock aria-hidden className="size-[18px]" strokeWidth={2.4} />
-              {free ? "Recevoir gratuitement" : `Payer ${total}`}
-            </>
-          )}
-        </button>
+          {busy ? <LoadingDots /> : free ? "Recevoir gratuitement" : `Payer ${total}`}
+        </BuyButton>
         <p className="flex items-center justify-center gap-1.5 text-center text-xs text-ink-muted">
           <Lock aria-hidden className="size-3" strokeWidth={2.4} />
           Paiement sécurisé. Accès envoyé par e-mail juste après.

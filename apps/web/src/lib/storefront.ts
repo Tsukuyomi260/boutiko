@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
+import { DEFAULT_BUY_BUTTON_STYLE, isBuyButtonStyle, type BuyButtonStyle } from "@/lib/buy-button";
 import { fromStoredPricing, type ProductType } from "@/lib/products";
 import { sanitizeRichText } from "@/lib/sanitize";
 import { createPublicClient } from "@/lib/supabase/public";
@@ -25,6 +26,7 @@ export type PublicStore = {
   currency: string;
   country: string | null;
   metaPixelId: string | null;
+  buyButtonStyle: BuyButtonStyle;
 };
 
 export type PublicProductCard = {
@@ -50,7 +52,7 @@ export type PublicProduct = PublicProductCard & {
   outline: ProductOutline;
 };
 
-const STORE_FIELDS = "id, slug, name, description, logo_url, accent_color, currency, country, meta_pixel_id";
+const STORE_FIELDS = "id, slug, name, description, logo_url, accent_color, currency, country, meta_pixel_id, buy_button_style";
 const CARD_FIELDS = "id, slug, type, name, summary, cover_url, price_amount, compare_at_amount, currency";
 
 type StoreRow = {
@@ -63,6 +65,7 @@ type StoreRow = {
   currency: string;
   country: string | null;
   meta_pixel_id: string | null;
+  buy_button_style: string | null;
 };
 
 type CardRow = {
@@ -88,6 +91,7 @@ function toStore(r: StoreRow): PublicStore {
     currency: r.currency,
     country: r.country,
     metaPixelId: r.meta_pixel_id,
+    buyButtonStyle: isBuyButtonStyle(r.buy_button_style) ? r.buy_button_style : DEFAULT_BUY_BUTTON_STYLE,
   };
 }
 

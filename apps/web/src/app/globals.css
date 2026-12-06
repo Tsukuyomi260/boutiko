@@ -205,3 +205,115 @@
     content: attr(data-placeholder);
   }
 }
+
+/*
+ * Bouton d'achat animé (boutique publique). Le style est choisi par le vendeur :
+ * data-anim="fleche|rotation|pulsation|brillance|rebond|aucune". Au clic, data-go="1"
+ * lance l'animation de départ. Rien ne bouge si « réduire les animations ».
+ */
+@layer components {
+  .buy-btn {
+    position: relative;
+    isolation: isolate;
+  }
+  .buy-btn .buy-arrow {
+    display: inline-block;
+    transition: transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1.45);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Flèche : glisse en boucle, file vers la droite au clic. */
+    .buy-btn[data-anim="fleche"] .buy-arrow {
+      animation: buy-nudge 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    }
+    .buy-btn[data-anim="fleche"][data-go="1"] .buy-arrow {
+      animation: buy-shoot 650ms cubic-bezier(0.5, 0, 0.2, 1) both;
+    }
+
+    /* Rotation : la flèche pivote au survol, fait un tour complet au clic. */
+    .buy-btn[data-anim="rotation"]:hover .buy-arrow {
+      transform: rotate(-45deg);
+    }
+    .buy-btn[data-anim="rotation"][data-go="1"] .buy-arrow {
+      animation: buy-spin 600ms cubic-bezier(0.3, 0.7, 0.2, 1.2) both;
+    }
+
+    /* Pulsation : un anneau s'échappe du bouton, en continu. */
+    .buy-btn[data-anim="pulsation"]::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      border: 2px solid var(--store, var(--color-brand));
+      animation: buy-ring 2.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+      pointer-events: none;
+    }
+    .buy-btn[data-anim="pulsation"][data-go="1"] {
+      animation: buy-pop 450ms cubic-bezier(0.2, 0.9, 0.3, 1.45);
+    }
+
+    /* Brillance : un reflet traverse le bouton toutes les 3 s. */
+    .buy-btn[data-anim="brillance"] {
+      overflow: hidden;
+    }
+    .buy-btn[data-anim="brillance"]::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.45) 50%, transparent 70%);
+      transform: translateX(-120%);
+      animation: buy-shine 3.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .buy-btn[data-anim="brillance"][data-go="1"] .buy-arrow {
+      animation: buy-shoot 650ms cubic-bezier(0.5, 0, 0.2, 1) both;
+    }
+
+    /* Rebond : petit saut régulier pour attirer l'œil. */
+    .buy-btn[data-anim="rebond"] {
+      animation: buy-bounce 3s cubic-bezier(0.3, 0.7, 0.4, 1) infinite;
+    }
+    .buy-btn[data-anim="rebond"][data-go="1"] {
+      animation: buy-pop 450ms cubic-bezier(0.2, 0.9, 0.3, 1.45);
+    }
+
+    .buy-btn[data-anim="aucune"]:hover .buy-arrow {
+      transform: translateX(3px);
+    }
+  }
+}
+
+@keyframes buy-nudge {
+  0%, 55%, 100% { transform: translateX(0); }
+  25% { transform: translateX(5px); }
+}
+@keyframes buy-shoot {
+  0% { transform: translateX(0); opacity: 1; }
+  45% { transform: translateX(28px); opacity: 0; }
+  55% { transform: translateX(-22px); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+@keyframes buy-spin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(200deg) scale(1.25); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+@keyframes buy-ring {
+  0% { transform: scale(1); opacity: 0.7; }
+  80%, 100% { transform: scale(1.12, 1.35); opacity: 0; }
+}
+@keyframes buy-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+@keyframes buy-shine {
+  0%, 55% { transform: translateX(-120%); }
+  85%, 100% { transform: translateX(120%); }
+}
+@keyframes buy-bounce {
+  0%, 20%, 100% { transform: translateY(0); }
+  8% { transform: translateY(-5px); }
+  14% { transform: translateY(1px); }
+}

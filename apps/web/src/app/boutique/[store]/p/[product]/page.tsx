@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import {
-  ArrowRight,
   CalendarCheck,
   Download,
   FileArchive,
@@ -13,17 +12,20 @@ import {
   FileVideo,
   PlayCircle,
   ShieldCheck,
-  Smartphone,
+  Mail,
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { BuyButton } from "@/components/storefront/buy-button";
 import { PixelEvent } from "@/components/storefront/meta-pixel";
+import { NetworkLogo } from "@/components/storefront/network-logo";
 import { Price } from "@/components/storefront/price";
 import { ProductCard } from "@/components/storefront/product-card";
 import { StoreAvatar } from "@/components/store/store-avatar";
 import { cn } from "@/lib/cn";
 import { minorUnit } from "@/lib/format";
 import { productUrl } from "@/lib/links";
+import { findNetwork } from "@/lib/payment-networks";
 import { formatBytes, isEmptyRichText, PRODUCT_TYPES, type ProductType } from "@/lib/products";
 import { getStorefront, getStoreProduct, type ProductOutline, type PublicProduct } from "@/lib/storefront";
 import { storeBasePath } from "@/lib/storefront-path";
@@ -122,19 +124,19 @@ async function ProductView({ params }: { params: Params }) {
             <Price base={product.base} promo={product.promo} currency={product.currency} size="lg" className="mt-1" />
           </div>
 
-          <BuyLink href={buyHref} className="hidden lg:flex">
+          <BuyButton href={buyHref} anim={store.buyButtonStyle} className="hidden lg:flex">
             Acheter maintenant
-          </BuyLink>
+          </BuyButton>
 
-          <ul className="flex flex-col gap-3 rounded-card border border-line-strong p-4 text-sm">
-            <Trust icon={ShieldCheck} title="Paiement sécurisé" text="Vos informations de paiement ne sont jamais partagées." />
-            <Trust icon={Smartphone} title="Mobile Money ou carte" text="MTN, Moov, Orange, Wave, Visa, Mastercard…" />
-            {product.type === "service" ? (
-              <Trust icon={Zap} title="Confirmation immédiate" text="Vous recevez la suite par e-mail juste après le paiement." />
-            ) : (
-              <Trust icon={Zap} title="Accès immédiat" text="Votre produit est envoyé par e-mail juste après le paiement." />
-            )}
-          </ul>
+          {/* Confiance : des icônes, peu de mots. */}
+          <div className="flex flex-col gap-3 rounded-card border border-line-strong p-3">
+            <ul className="grid grid-cols-3 gap-2">
+              <Trust icon={ShieldCheck} label="Sécurisé" />
+              <Trust icon={Zap} label="Instantané" />
+              <Trust icon={Mail} label="Par e-mail" />
+            </ul>
+            <PaymentLogos />
+          </div>
 
           <div className="flex items-center gap-3 border-t border-line pt-4">
             <StoreAvatar name={store.name} logoUrl={store.logoUrl} color={store.accentColor} size={40} />
@@ -161,7 +163,9 @@ async function ProductView({ params }: { params: Params }) {
         <div className="flex flex-col gap-3 rounded-panel bg-subtle p-5 lg:col-start-1">
           <span className="text-[15px] font-semibold">{product.name}</span>
           <Price base={product.base} promo={product.promo} currency={product.currency} />
-          <BuyLink href={buyHref}>Acheter maintenant</BuyLink>
+          <BuyButton href={buyHref} anim={store.buyButtonStyle}>
+            Acheter maintenant
+          </BuyButton>
         </div>
       </article>
 
@@ -189,9 +193,9 @@ async function ProductView({ params }: { params: Params }) {
             <span className="truncate text-xs text-ink-muted">{product.name}</span>
             <Price base={product.base} promo={product.promo} currency={product.currency} size="sm" />
           </div>
-          <BuyLink href={buyHref} className="w-auto shrink-0 px-6">
+          <BuyButton href={buyHref} anim={store.buyButtonStyle} className="w-auto shrink-0 px-6">
             Acheter
-          </BuyLink>
+          </BuyButton>
         </div>
       </div>
 
@@ -213,34 +217,26 @@ async function ProductView({ params }: { params: Params }) {
   );
 }
 
-/** Bouton d'achat aux couleurs de la boutique. */
-function BuyLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
+function Trust({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   return (
-    <Link
-      href={href}
-      className={cn(
-        "pressable flex h-[54px] w-full items-center justify-center gap-2 rounded-[12px] px-5 text-base font-bold text-white transition-[filter] hover:brightness-110",
-        className,
-      )}
-      style={{ background: "var(--store)" }}
-    >
-      {children}
-      <ArrowRight aria-hidden className="nudge size-5" strokeWidth={2.4} />
-    </Link>
+    <li className="flex flex-col items-center gap-1.5 text-center">
+      <span className="flex size-9 items-center justify-center rounded-full bg-tint text-brand">
+        <Icon aria-hidden className="size-[18px]" strokeWidth={2} />
+      </span>
+      <span className="text-xs font-semibold text-ink-soft">{label}</span>
+    </li>
   );
 }
 
-function Trust({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
+/** Logos des moyens de paiement acceptés. */
+function PaymentLogos() {
+  const shown = ["mtn_bj", "moov_bj", "orange_ci", "airtel_ne", "card"].map(findNetwork).filter((n) => n !== null);
   return (
-    <li className="flex items-start gap-3">
-      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-tint text-brand">
-        <Icon aria-hidden className="size-4" strokeWidth={2} />
-      </span>
-      <span className="flex flex-col">
-        <span className="font-semibold">{title}</span>
-        <span className="text-[13px] leading-snug text-ink-muted">{text}</span>
-      </span>
-    </li>
+    <div className="flex flex-wrap items-center justify-center gap-2 border-t border-line pt-3" aria-label="Mobile Money et carte bancaire">
+      {shown.map((n) => (
+        <NetworkLogo key={n.code} network={n} size={22} />
+      ))}
+    </div>
   );
 }
 

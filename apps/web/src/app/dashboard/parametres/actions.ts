@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { updateTag } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
+import { isBuyButtonStyle } from "@/lib/buy-button";
 import { storeUrl } from "@/lib/links";
 import { sendCapiEvents } from "@/lib/meta/capi";
 import { getMyStore } from "@/lib/store";
@@ -104,4 +105,15 @@ export async function sendMetaTestEvent(): Promise<SettingsResult<{ received: nu
   });
   if (!result.ok) return fail(result.error);
   return { ok: true, data: { received: result.received } };
+}
+
+/** Animation du bouton d'achat de la boutique. */
+export async function saveBuyButtonStyle(style: string): Promise<SettingsResult> {
+  const ctx = await context();
+  if (!ctx) return fail("Votre session a expiré. Reconnectez-vous.");
+  if (!isBuyButtonStyle(style)) return fail("Animation inconnue.");
+  const { error } = await ctx.supabase.from("stores").update({ buy_button_style: style }).eq("id", ctx.store.id);
+  if (error) return fail(GENERIC);
+  updateTag(storeTag(ctx.store.slug));
+  return { ok: true, data: null };
 }

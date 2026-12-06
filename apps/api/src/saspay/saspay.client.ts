@@ -29,6 +29,8 @@ export type SoftpayInput = {
   metadata: Record<string, string>;
   otp?: string;
   return_url?: string;
+  /** DEDUCTED : l'acheteur paie le prix affiché, les frais sont retirés du montant reversé. */
+  fee_charge_mode?: 'ADD_ON' | 'DEDUCTED';
 };
 
 export type SoftpayResult = {

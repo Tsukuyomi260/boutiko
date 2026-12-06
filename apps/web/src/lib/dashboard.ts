@@ -29,6 +29,11 @@ export type RecentOrder = {
 
 export type DashboardData = {
   currency: string;
+  /** Depuis l'ouverture de la boutique. */
+  revenueTotal: number;
+  salesTotal: number;
+  revenueToday: number;
+  salesToday: number;
   revenue30: number;
   revenueTrend: number | null;
   revenueDelta: number;
@@ -102,7 +107,7 @@ export async function getDashboardData(store: MyStore): Promise<DashboardData> {
   const weekday = new Intl.DateTimeFormat("fr-FR", { timeZone: tz, weekday: "short" });
   const shortDate = new Intl.DateTimeFormat("fr-FR", { timeZone: tz, day: "numeric", month: "short" });
 
-  const [paidRes, recentRes, balanceRes, itemsRes, publishedRes, totalRes] = await Promise.all([
+  const [paidRes, recentRes, balanceRes, itemsRes, publishedRes, totalRes, summaryRes] = await Promise.all([
     supabase
       .from("orders")
       .select("total_amount, paid_at")
@@ -130,7 +135,9 @@ export async function getDashboardData(store: MyStore): Promise<DashboardData> {
       .order("published_at", { ascending: false })
       .limit(1),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("store_id", store.id).eq("status", "paid"),
+    supabase.rpc("store_sales_summary", { p_store: store.id }).maybeSingle(),
   ]);
+  const summary = (summaryRes.data ?? {}) as { revenue_total?: number; sales_total?: number; revenue_today?: number; sales_today?: number };
 
   const paid = (paidRes.data ?? []) as { total_amount: number; paid_at: string }[];
 
@@ -230,6 +237,10 @@ export async function getDashboardData(store: MyStore): Promise<DashboardData> {
 
   return {
     currency: store.currency,
+    revenueTotal: Number(summary.revenue_total ?? 0),
+    salesTotal: Number(summary.sales_total ?? 0),
+    revenueToday: Number(summary.revenue_today ?? 0),
+    salesToday: Number(summary.sales_today ?? 0),
     revenue30,
     revenueTrend: trend(revenue30, revenuePrev),
     revenueDelta: revenue30 - revenuePrev,

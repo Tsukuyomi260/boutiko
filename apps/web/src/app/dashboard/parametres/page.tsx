@@ -7,6 +7,8 @@ import { CopyButton } from "@/components/ui/share-buttons";
 import { displayUrl, storeUrl } from "@/lib/links";
 import { getMyStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
+import { DEFAULT_BUY_BUTTON_STYLE, isBuyButtonStyle } from "@/lib/buy-button";
+import { BuyButtonPicker } from "./buy-button-picker";
 import { MetaSettingsForm } from "./meta-settings-form";
 
 export const metadata: Metadata = { title: "Paramètres" };
@@ -27,7 +29,7 @@ async function Settings() {
   if (!store) return null;
   const supabase = await createClient();
   const [{ data: row }, { data: secrets }] = await Promise.all([
-    supabase.from("stores").select("meta_pixel_id").eq("id", store.id).single(),
+    supabase.from("stores").select("meta_pixel_id, buy_button_style").eq("id", store.id).single(),
     supabase.from("store_secrets").select("meta_capi_token, meta_test_event_code").eq("store_id", store.id).maybeSingle(),
   ]);
   const url = storeUrl(store.slug);
@@ -60,6 +62,11 @@ async function Settings() {
           </div>
         </Card>
       </section>
+
+      <BuyButtonPicker
+        initial={isBuyButtonStyle(row?.buy_button_style) ? row.buy_button_style : DEFAULT_BUY_BUTTON_STYLE}
+        color={store.accentColor}
+      />
 
       <MetaSettingsForm
         initial={{

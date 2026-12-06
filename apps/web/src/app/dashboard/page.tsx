@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Bell, Check, Package, Plus, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
+import { Banknote, Bell, Check, Package, Plus, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
 import { LineChart } from "@/components/charts/line-chart";
 import { WeekBars } from "@/components/charts/week-bars";
 import { ADD_PRODUCT_HREF } from "@/components/dashboard/nav";
@@ -75,20 +75,21 @@ async function DashboardContent() {
         />
       ) : null}
 
-      {/* Téléphone : revenus en grand */}
+      {/* Téléphone : chiffre d'affaires en grand */}
       <Card variant="brand" className="flex flex-col gap-1 rounded-panel p-4 lg:hidden">
-        <span className="text-[13px] text-[#cdedea]">Revenus · 30 derniers jours</span>
-        <strong className="text-[28px] leading-tight font-bold tabular-nums tracking-[-0.02em]">
-          {formatMoneyShort(d.revenue30, cur)}
-        </strong>
+        <span className="text-[13px] text-[#cdedea]">Chiffre d&apos;affaires total</span>
+        <strong className="text-[30px] leading-tight font-bold tabular-nums tracking-[-0.02em]">{formatMoney(d.revenueTotal, cur)}</strong>
         <span className="flex items-center gap-1.5 text-xs font-semibold">
           <span aria-hidden className="size-2 rounded-full bg-accent" />
-          {d.revenueTrend == null ? "Vos ventes s'afficheront ici" : `${formatTrend(d.revenueTrend)} par rapport au mois dernier`}
+          {d.salesTotal === 0
+            ? "Vos ventes s'afficheront ici"
+            : `${formatNumber(d.salesTotal)} vente${d.salesTotal > 1 ? "s" : ""} · aujourd'hui ${formatMoneyShort(d.revenueToday, cur)}`}
         </span>
         <div className="mt-2.5 grid grid-cols-2 border-t border-white/15 pt-2.5">
           <div className="flex flex-col">
-            <span className="text-xs text-[#cdedea]">Ventes</span>
-            <strong className="text-base font-bold tabular-nums">{formatNumber(d.sales30)}</strong>
+            <span className="text-xs text-[#cdedea]">30 derniers jours</span>
+            <strong className="text-base font-bold tabular-nums">{formatMoneyShort(d.revenue30, cur)}</strong>
+            {d.revenueTrend != null ? <span className="text-[11px] font-semibold text-accent">{formatTrend(d.revenueTrend)}</span> : null}
           </div>
           <Link href="/dashboard/retraits" className="flex flex-col border-l border-white/15 pl-3">
             <span className="text-xs text-[#cdedea]">Solde disponible</span>
@@ -103,22 +104,22 @@ async function DashboardContent() {
       {/* Ordinateur : 4 statistiques */}
       <div className="hidden grid-cols-2 gap-3.5 lg:grid xl:grid-cols-4">
         <StatCard
+          label="Chiffre d'affaires total"
+          value={formatMoneyShort(d.revenueTotal, cur)}
+          icon={<Banknote />}
+          action={
+            d.revenueToday > 0 ? (
+              <span className="text-xs font-semibold text-brand-2">+{formatMoneyShort(d.revenueToday, cur)} aujourd&apos;hui</span>
+            ) : undefined
+          }
+        />
+        <StatCard
           label="Revenus · 30 jours"
           value={formatMoneyShort(d.revenue30, cur)}
           trend={d.revenueTrend ?? undefined}
           icon={<TrendingUp />}
         />
         <StatCard label="Ventes · 30 jours" value={formatNumber(d.sales30)} trend={d.salesTrend ?? undefined} icon={<ShoppingBag />} />
-        <StatCard
-          label="Produits en ligne"
-          value={formatNumber(d.publishedCount)}
-          icon={<Package />}
-          action={
-            <Link href="/dashboard/produits" className="text-xs font-semibold text-brand-2 hover:text-brand">
-              Gérer
-            </Link>
-          }
-        />
         <StatCard
           label="Solde disponible"
           value={formatMoneyShort(d.available, cur)}

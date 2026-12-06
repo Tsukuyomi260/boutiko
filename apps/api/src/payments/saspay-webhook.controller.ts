@@ -7,7 +7,7 @@ import { SupabaseService } from '../supabase/supabase.service.js';
 import { PaymentsService } from './payments.service.js';
 import { isValidSaspaySignature } from './webhook-signature.js';
 
-type WebhookBody = { event?: string; data?: { id?: string; reference?: string; status?: string } };
+type WebhookBody = { event?: string; data?: { id?: string; reference?: string; status?: string; fee?: string | number; currency?: string } };
 
 /**
  * Webhooks SasPay : https://api.boutiko.org/webhooks/saspay
@@ -84,6 +84,7 @@ export class SaspayWebhookController {
       }
       const status = event === 'transaction.success' ? 'SUCCESS' : event === 'transaction.failed' ? 'FAILED' : event === 'transaction.cancelled' ? 'CANCELLED' : 'PENDING';
       await this.payments.settle(payment.id, status);
+      if (status === 'SUCCESS') await this.payments.recordProviderFee(payment.id, body.data?.fee);
       await db.from('webhook_events').update({ processed_at: new Date().toISOString(), attempts: (row?.attempts ?? 0) + 1, last_error: null }).eq('id', row?.id);
       return { received: true };
     } catch (e) {

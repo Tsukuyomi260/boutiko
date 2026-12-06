@@ -213,6 +213,8 @@ export class PaymentsService {
           metadata: { order_id: order.id, payment_id: payment.id, store_id: store.id },
           otp: input.otp || undefined,
           return_url: this.thankYouUrl(store.slug, order),
+          // L'acheteur paie exactement le prix affiché ; les frais de l'agrégateur sont pris sur la commission Boutiko.
+          fee_charge_mode: 'DEDUCTED',
         },
         payment.id,
       );
@@ -545,6 +547,18 @@ export class PaymentsService {
         footer: `Gardez cet e-mail : le bouton ci-dessus vous redonne accès à votre achat à tout moment. Une question ? Répondez à cet e-mail pour écrire à ${store.name}.`,
       }),
     });
+  }
+
+  /** Frais prélevés par SasPay (pris sur la commission Boutiko, jamais montrés au vendeur). */
+  async recordProviderFee(paymentId: string, fee: string | number | undefined): Promise<void> {
+    const value = Number(fee);
+    if (!Number.isFinite(value) || value < 0) return;
+    const { data: p } = await this.db.from('payments').select('currency').eq('id', paymentId).maybeSingle();
+    if (!p) return;
+    await this.db
+      .from('payments')
+      .update({ provider_fee: Math.round(value * 10 ** minorUnit(p.currency)) })
+      .eq('id', paymentId);
   }
 
   /* ─── Outils ──────────────────────────────────────────────────────────── */

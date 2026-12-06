@@ -53,6 +53,7 @@ async function Checkout({ params }: { params: PageProps<"/boutique/[store]/payer
         storeSlug={storeSlug}
         basePath={base}
         defaultCountry={front.store.country}
+        anim={front.store.buyButtonStyle}
         product={{ id: product.id, slug: product.slug, name: product.name, amount: paid, currency: product.currency }}
       />
 
