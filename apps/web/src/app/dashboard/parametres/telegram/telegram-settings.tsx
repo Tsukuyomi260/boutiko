@@ -4,16 +4,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BellRing, CheckCircle2, Send } from "lucide-react";
 import { Button, LoadingDots, type ButtonState } from "@/components/ui/button";
-import { cn } from "@/lib/cn";
-import { createTelegramLink, disconnectTelegram, saveTelegramPrefs } from "../actions";
+import { createTelegramLink, disconnectTelegram } from "../actions";
 
-type Props = { linked: boolean; username: string | null; prefs: { sales: boolean; failures: boolean; payouts: boolean } };
+type Props = { linked: boolean; username: string | null; firstName: string };
 
-export function TelegramSettings({ linked, username, prefs: initialPrefs }: Props) {
+export function TelegramSettings({ linked, username, firstName }: Props) {
   const router = useRouter();
   const [state, setState] = useState<ButtonState>("idle");
   const [waiting, setWaiting] = useState(false);
-  const [prefs, setPrefs] = useState(initialPrefs);
   const [error, setError] = useState<string | null>(null);
 
   // Après l'ouverture du bot : on vérifie toutes les 3 s que la connexion est faite (2 min max).
@@ -46,16 +44,6 @@ export function TelegramSettings({ linked, username, prefs: initialPrefs }: Prop
     setWaiting(true);
   }
 
-  async function toggle(key: keyof typeof prefs) {
-    const next = { ...prefs, [key]: !prefs[key] };
-    setPrefs(next);
-    const res = await saveTelegramPrefs(next);
-    if (!res.ok) {
-      setPrefs(prefs);
-      setError(res.error);
-    }
-  }
-
   if (!linked) {
     return (
       <div className="flex flex-col items-center gap-4 rounded-panel border border-line-strong px-5 py-8 text-center">
@@ -64,7 +52,7 @@ export function TelegramSettings({ linked, username, prefs: initialPrefs }: Prop
         </span>
         <div className="flex max-w-[380px] flex-col gap-1.5">
           <strong className="text-lg font-bold">Recevez vos ventes sur Telegram</strong>
-          <p className="text-sm text-ink-muted">Une alerte instantanée à chaque vente, paiement échoué ou retrait. Gratuit, sans application de plus.</p>
+          <p className="text-sm text-ink-muted">Un message instantané à chaque vente réussie. Gratuit, sans application de plus.</p>
         </div>
         {waiting ? (
           <span className="flex items-center gap-2 text-sm font-medium text-ink-muted">
@@ -79,12 +67,6 @@ export function TelegramSettings({ linked, username, prefs: initialPrefs }: Prop
       </div>
     );
   }
-
-  const ROWS: { key: keyof typeof prefs; label: string; hint: string }[] = [
-    { key: "sales", label: "Ventes", hint: "Montant, produit et client" },
-    { key: "failures", label: "Paiements échoués", hint: "Avec le motif, pour relancer le client" },
-    { key: "payouts", label: "Retraits", hint: "Demande, envoi ou refus" },
-  ];
 
   return (
     <div className="flex flex-col gap-4">
@@ -107,33 +89,24 @@ export function TelegramSettings({ linked, username, prefs: initialPrefs }: Prop
         </Button>
       </div>
 
-      <div className="flex flex-col divide-y divide-line rounded-panel border border-line-strong">
-        <span className="flex items-center gap-2 px-4 py-3 text-sm font-bold">
-          <BellRing aria-hidden className="size-4 text-brand" /> Alertes envoyées
+      <div className="flex flex-col gap-2 rounded-panel border border-line-strong p-4">
+        <span className="flex items-center gap-2 text-sm font-bold">
+          <BellRing aria-hidden className="size-4 text-brand" /> À chaque vente réussie
         </span>
-        {ROWS.map((r) => (
-          <label key={r.key} className="flex cursor-pointer items-center gap-3 px-4 py-3">
-            <span className="flex flex-1 flex-col">
-              <span className="text-sm font-semibold">{r.label}</span>
-              <span className="text-xs text-ink-muted">{r.hint}</span>
-            </span>
-            <span
-              role="switch"
-              aria-checked={prefs[r.key]}
-              tabIndex={0}
-              onClick={() => void toggle(r.key)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  void toggle(r.key);
-                }
-              }}
-              className={cn("relative h-6 w-10 shrink-0 rounded-full transition-colors", prefs[r.key] ? "bg-brand" : "bg-line-strong")}
-            >
-              <span className={cn("absolute top-0.5 size-5 rounded-full bg-white transition-transform", prefs[r.key] ? "translate-x-[18px]" : "translate-x-0.5")} />
-            </span>
-          </label>
-        ))}
+        <div className="rounded-[12px] bg-[#EEF6FB] p-3 text-[13px] leading-relaxed text-ink">
+          🎉 <strong>Great {firstName || "…"} !</strong>
+          <br />
+          Tu viens de réaliser une nouvelle vente.
+          <br />
+          <br />
+          💰 <strong>5 000 F CFA</strong>
+          <br />
+          📦 Votre produit
+          <br />
+          👤 Nom du client
+          <br />
+          🧾 Commande n° 12
+        </div>
       </div>
       {error ? <p className="text-[13px] text-danger">{error}</p> : null}
       <p className="text-xs text-ink-muted">Pour tout arrêter depuis Telegram, envoyez /stop au bot.</p>

@@ -34,16 +34,7 @@ export class PayoutNotifyController {
     const to = tg([d.network, d.phone].filter(Boolean).join(' · '));
     const store = tg((p.stores as unknown as { name: string } | null)?.name ?? 'Boutique');
 
-    const forStore: Record<string, string> = {
-      requested: `🏦 <b>Demande de retrait reçue</b> · ${amount}\nVers ${to}. Vous serez prévenu à l'envoi.`,
-      approved: `🔎 <b>Retrait validé</b> · ${amount}\nL'envoi vers ${to} arrive.`,
-      processing: `🚀 <b>Retrait en cours d'envoi</b> · ${amount}`,
-      paid: `✅ <b>Retrait envoyé</b> · ${amount}\nVers ${to}.`,
-      rejected: `❌ <b>Retrait refusé</b> · ${amount}\n${tg(p.rejection_reason ?? '')}\nLe montant est revenu sur votre solde.`,
-      canceled: `↩️ <b>Retrait annulé</b> · ${amount}\nLe montant est revenu sur votre solde.`,
-    };
-    const message = forStore[p.status as string];
-    if (message) await this.telegram.notifyStore(p.store_id, 'payout', message);
+    // Les vendeurs ne reçoivent sur Telegram que leurs ventes ; seule l'alerte admin part ici.
     if (p.status === 'requested') {
       await this.telegram.notifyAdmin(`🔔 <b>Retrait à traiter</b> · ${amount}\n${store}\nVers ${to} (${tg(d.holder_name ?? '')})`);
     }

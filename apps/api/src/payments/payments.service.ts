@@ -447,13 +447,6 @@ export class PaymentsService {
     const { data: customer } = await this.db.from('customers').select('email, phone, full_name').eq('id', order?.customer_id).maybeSingle();
     const { data: items } = await this.db.from('order_items').select('product_id, product_name').eq('order_id', p.order_id);
     const tr = (order?.tracking ?? {}) as Record<string, string | undefined>;
-    void this.telegram.notifyStore(
-      p.store_id,
-      'failure',
-      `⚠️ <b>Paiement échoué</b> · ${tg(FAILURE_REASONS[reason])}
-${tg(customer?.full_name ?? customer?.email ?? 'Client')} · ${tg(formatMoney(Number(p.amount), p.currency))}
-${tg((items ?? []).map((i) => i.product_name).join(', '))}`,
-    );
     void this.meta.send(p.store_id, {
       name: 'PaymentFailed',
       id: `payfail_${paymentId}`,
@@ -509,7 +502,7 @@ ${tg((items ?? []).map((i) => i.product_name).join(', '))}`,
       await this.sendBuyerEmail({ order, store, customer, names, total, accessUrl });
 
       // Vendeur : nouvelle vente.
-      const { data: owner } = await this.db.from('profiles').select('email').eq('id', store.owner_id).maybeSingle();
+      const { data: owner } = await this.db.from('profiles').select('email, full_name').eq('id', store.owner_id).maybeSingle();
       if (owner?.email) {
         await this.email.send({
           to: owner.email,
@@ -529,13 +522,20 @@ ${tg((items ?? []).map((i) => i.product_name).join(', '))}`,
         });
       }
 
-      // Telegram : alerte du vendeur.
+      // Telegram : seules les ventes réussies sont signalées au vendeur.
+      const ownerFirstName = owner?.full_name?.trim().split(/\s+/)[0] ?? '';
       void this.telegram.notifyStore(
         order.store_id,
         'sale',
-        `💰 <b>Nouvelle vente : ${tg(total)}</b>
-${tg(names)}
-${tg(customer.full_name ?? customer.email)} · commande n° ${order.number}`,
+        [
+          `🎉 <b>Great ${tg(ownerFirstName)} !</b>`,
+          'Tu viens de réaliser une nouvelle vente.',
+          '',
+          `💰 <b>${tg(total)}</b>`,
+          `📦 ${tg(names)}`,
+          `👤 ${tg(customer.full_name ?? customer.email)}`,
+          `🧾 Commande n° ${order.number}`,
+        ].join('\n'),
       );
 
       // Meta : vente terminée (même event_id que le pixel de la page de remerciement).
