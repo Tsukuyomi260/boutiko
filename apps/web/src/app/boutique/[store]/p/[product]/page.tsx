@@ -98,7 +98,7 @@ async function ProductView({ params }: { params: Params }) {
     <>
       <article
         className={cn(
-          "mx-auto grid w-full max-w-[1080px] gap-6 px-4 pt-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-12 lg:gap-y-10 lg:pt-10",
+          "mx-auto grid w-full max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-6 px-4 pt-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-12 lg:gap-y-10 lg:pt-10",
           others.length > 0 ? "pb-10 lg:pb-14" : "pb-32 lg:pb-16",
         )}
       >
@@ -280,7 +280,7 @@ function Included({ product, outline }: { product: PublicProduct; outline: Produ
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-tint text-brand">
                   <FileIcon aria-hidden className="size-[18px]" strokeWidth={1.9} />
                 </span>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">{f.name}</span>
+                <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium break-all">{f.name}</span>
                 <span className="shrink-0 text-xs text-ink-muted tabular-nums">{formatBytes(Number(f.size || 0))}</span>
               </li>
             );
@@ -359,7 +359,7 @@ function Included({ product, outline }: { product: PublicProduct; outline: Produ
 
 function ProductSkeleton() {
   return (
-    <div aria-hidden className="mx-auto grid w-full max-w-[1080px] gap-6 px-4 pt-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 lg:pt-10">
+    <div aria-hidden className="mx-auto grid w-full max-w-[1080px] grid-cols-[minmax(0,1fr)] gap-6 px-4 pt-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 lg:pt-10">
       <div className="aspect-square rounded-panel bg-subtle" />
       <div className="flex flex-col gap-3">
         <div className="h-6 w-32 rounded-full bg-subtle" />
