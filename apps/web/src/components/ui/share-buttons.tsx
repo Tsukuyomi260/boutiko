@@ -14,8 +14,11 @@ export function CopyButton({
   size = "md",
   variant = "secondary",
   className,
+  onDone,
 }: {
   value: string;
+  /** Appelé après la copie. */
+  onDone?: () => void;
   label?: string;
   size?: Size;
   variant?: "primary" | "secondary" | "ghost" | "accent";
@@ -40,6 +43,7 @@ export function CopyButton({
       input.remove();
     }
     setState("success");
+    onDone?.();
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setState("idle"), 1800);
   }
@@ -62,23 +66,18 @@ export function ShareButton({
   label = "Partager",
   size = "md",
   className,
+  onDone,
 }: {
   url: string;
   text: string;
+  /** Appelé une fois le partage fait (pas s'il est annulé). */
+  onDone?: () => void;
   label?: string;
   size?: Size;
   className?: string;
 }) {
   async function share() {
-    if (typeof navigator.share === "function") {
-      try {
-        await navigator.share({ text, url });
-        return;
-      } catch (e) {
-        if ((e as Error).name === "AbortError") return;
-      }
-    }
-    window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, "_blank", "noopener,noreferrer");
+    if (await shareLink(url, text)) onDone?.();
   }
 
   return (
@@ -87,4 +86,21 @@ export function ShareButton({
       {label}
     </Button>
   );
+}
+
+/**
+ * Partage natif du téléphone, sinon WhatsApp.
+ * Renvoie false si l'utilisateur a annulé.
+ */
+export async function shareLink(url: string, text: string): Promise<boolean> {
+  if (typeof navigator.share === "function") {
+    try {
+      await navigator.share({ text, url });
+      return true;
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return false;
+    }
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, "_blank", "noopener,noreferrer");
+  return true;
 }

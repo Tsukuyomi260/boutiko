@@ -7,7 +7,7 @@ export const SLUG_MIN = 3;
 export const SLUG_MAX = 40;
 
 /** Sous-domaines réservés (doit rester aligné avec la migration SQL). */
-const RESERVED = new Set([
+export const RESERVED_SLUGS = new Set([
   "www", "app", "api", "admin", "dashboard", "mail", "email", "smtp", "ftp",
   "support", "help", "aide", "blog", "docs", "status", "cdn", "assets", "static",
   "media", "img", "boutiko", "checkout", "pay", "paiement", "secure", "login",
@@ -47,7 +47,7 @@ export function slugError(slug: string): string | null {
   if (!SLUG_RE.test(slug) || slug.includes("--")) {
     return "Lettres, chiffres et tirets seulement, sans tiret au début ni à la fin.";
   }
-  if (RESERVED.has(slug)) return "Cette adresse est réservée. Essayez-en une autre.";
+  if (RESERVED_SLUGS.has(slug)) return "Cette adresse est réservée. Essayez-en une autre.";
   return null;
 }
 

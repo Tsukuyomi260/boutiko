@@ -1,0 +1,371 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import {
+  ArrowRight,
+  CalendarCheck,
+  Download,
+  FileArchive,
+  FileAudio,
+  FileImage,
+  FileText,
+  FileVideo,
+  PlayCircle,
+  ShieldCheck,
+  Smartphone,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+import { PixelEvent } from "@/components/storefront/meta-pixel";
+import { Price } from "@/components/storefront/price";
+import { ProductCard } from "@/components/storefront/product-card";
+import { StoreAvatar } from "@/components/store/store-avatar";
+import { cn } from "@/lib/cn";
+import { minorUnit } from "@/lib/format";
+import { productUrl } from "@/lib/links";
+import { formatBytes, isEmptyRichText, PRODUCT_TYPES, type ProductType } from "@/lib/products";
+import { getStorefront, getStoreProduct, type ProductOutline, type PublicProduct } from "@/lib/storefront";
+import { storeBasePath } from "@/lib/storefront-path";
+
+type Params = PageProps<"/boutique/[store]/p/[product]">["params"];
+
+export async function generateMetadata({ params }: PageProps<"/boutique/[store]/p/[product]">): Promise<Metadata> {
+  const { store: storeSlug, product: productSlug } = await params;
+  const [front, product] = await Promise.all([getStorefront(storeSlug), getStoreProduct(storeSlug, productSlug)]);
+  if (!front || !product) return { title: "Produit introuvable" };
+  const description = product.summary || `${product.name}, par ${front.store.name}. Paiement par Mobile Money ou carte.`;
+  const url = productUrl(storeSlug, productSlug);
+  return {
+    title: { absolute: `${product.name} · ${front.store.name}` },
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title: product.name,
+      description,
+      url,
+      siteName: front.store.name,
+      type: "website",
+      images: product.coverUrl ? [{ url: product.coverUrl }] : undefined,
+    },
+    twitter: { card: product.coverUrl ? "summary_large_image" : "summary", title: product.name, description },
+  };
+}
+
+export default function ProductPage({ params }: PageProps<"/boutique/[store]/p/[product]">) {
+  return (
+    <Suspense fallback={<ProductSkeleton />}>
+      <ProductView params={params} />
+    </Suspense>
+  );
+}
+
+const TYPE_ICONS: Record<ProductType, LucideIcon> = { file: FileText, course: PlayCircle, service: CalendarCheck };
+
+async function ProductView({ params }: { params: Params }) {
+  const { store: storeSlug, product: productSlug } = await params;
+  const [front, product] = await Promise.all([getStorefront(storeSlug), getStoreProduct(storeSlug, productSlug)]);
+  if (!front || !product) notFound();
+  const { store } = front;
+  const base = await storeBasePath(storeSlug);
+  const buyHref = `${base}/payer/${product.slug}`;
+  const paid = product.promo ?? product.base;
+  const others = front.products.filter((p) => p.id !== product.id).slice(0, 4);
+  const Icon = TYPE_ICONS[product.type];
+  const hasDescription = !isEmptyRichText(product.descriptionHtml);
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.summary ?? undefined,
+    image: product.coverUrl ?? undefined,
+    brand: { "@type": "Brand", name: store.name },
+    offers: {
+      "@type": "Offer",
+      price: paid / 10 ** minorUnit(product.currency),
+      priceCurrency: product.currency,
+      availability: "https://schema.org/InStock",
+      url: productUrl(storeSlug, productSlug),
+    },
+  };
+
+  return (
+    <>
+      <article
+        className={cn(
+          "mx-auto grid w-full max-w-[1080px] gap-6 px-4 pt-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-12 lg:gap-y-10 lg:pt-10",
+          others.length > 0 ? "pb-10 lg:pb-14" : "pb-32 lg:pb-16",
+        )}
+      >
+        {/* Image */}
+        <div className="relative aspect-square overflow-hidden rounded-panel border border-line bg-tint motion-safe:animate-fade-in lg:col-start-1 lg:row-start-1">
+          {product.coverUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={product.coverUrl} alt={product.name} fetchPriority="high" className="size-full object-cover" />
+          ) : (
+            <span className="flex size-full items-center justify-center text-brand">
+              <Icon aria-hidden className="size-16" strokeWidth={1.2} />
+            </span>
+          )}
+        </div>
+
+        {/* Achat : sous l'image sur téléphone, colonne collante sur ordinateur */}
+        <aside className="flex flex-col gap-5 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-start">
+          <div className="flex flex-col gap-3 motion-safe:animate-rise">
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-subtle px-2.5 py-1 text-xs font-semibold text-ink-soft">
+              <Icon aria-hidden className="size-3.5" strokeWidth={2} />
+              {PRODUCT_TYPES[product.type].label}
+            </span>
+            <h1 className="text-[26px] leading-[1.15] font-bold tracking-[-0.02em] lg:text-[30px]">{product.name}</h1>
+            {product.summary ? <p className="text-[15px] leading-relaxed text-ink-soft">{product.summary}</p> : null}
+            <Price base={product.base} promo={product.promo} currency={product.currency} size="lg" className="mt-1" />
+          </div>
+
+          <BuyLink href={buyHref} className="hidden lg:flex">
+            Acheter maintenant
+          </BuyLink>
+
+          <ul className="flex flex-col gap-3 rounded-card border border-line-strong p-4 text-sm">
+            <Trust icon={ShieldCheck} title="Paiement sécurisé" text="Vos informations de paiement ne sont jamais partagées." />
+            <Trust icon={Smartphone} title="Mobile Money ou carte" text="MTN, Moov, Orange, Wave, Visa, Mastercard…" />
+            {product.type === "service" ? (
+              <Trust icon={Zap} title="Confirmation immédiate" text="Vous recevez la suite par e-mail juste après le paiement." />
+            ) : (
+              <Trust icon={Zap} title="Accès immédiat" text="Votre produit est envoyé par e-mail juste après le paiement." />
+            )}
+          </ul>
+
+          <div className="flex items-center gap-3 border-t border-line pt-4">
+            <StoreAvatar name={store.name} logoUrl={store.logoUrl} color={store.accentColor} size={40} />
+            <div className="flex min-w-0 flex-col">
+              <span className="text-xs text-ink-muted">Vendu par</span>
+              <Link href={base || "/"} className="truncate text-sm font-semibold hover:underline">
+                {store.name}
+              </Link>
+            </div>
+          </div>
+        </aside>
+
+        {/* Ce que l'acheteur reçoit */}
+        <Included product={product} outline={product.outline} />
+
+        {/* Description */}
+        {hasDescription ? (
+          <section aria-label="Description" className="border-t border-line pt-6 lg:col-start-1">
+            <div className="rich-content" dangerouslySetInnerHTML={{ __html: product.descriptionHtml }} />
+          </section>
+        ) : null}
+
+        {/* Rappel en fin de page */}
+        <div className="flex flex-col gap-3 rounded-panel bg-subtle p-5 lg:col-start-1">
+          <span className="text-[15px] font-semibold">{product.name}</span>
+          <Price base={product.base} promo={product.promo} currency={product.currency} />
+          <BuyLink href={buyHref}>Acheter maintenant</BuyLink>
+        </div>
+      </article>
+
+      {others.length > 0 ? (
+        <section aria-labelledby="more-title" className="border-t border-line bg-white">
+          <div className="mx-auto flex w-full max-w-[1080px] flex-col gap-4 px-4 pt-8 pb-32 sm:px-6 lg:pb-16">
+            <h2 id="more-title" className="text-[17px] font-bold">
+              Autres produits de {store.name}
+            </h2>
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 lg:grid-cols-4">
+              {others.map((p) => (
+                <li key={p.id}>
+                  <ProductCard product={p} href={`${base}/p/${p.slug}`} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Barre d'achat toujours visible sur téléphone */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">
+        <div className="mx-auto flex max-w-[640px] items-center gap-3">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-xs text-ink-muted">{product.name}</span>
+            <Price base={product.base} promo={product.promo} currency={product.currency} size="sm" />
+          </div>
+          <BuyLink href={buyHref} className="w-auto shrink-0 px-6">
+            Acheter
+          </BuyLink>
+        </div>
+      </div>
+
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+
+      {store.metaPixelId ? (
+        <PixelEvent
+          event="ViewContent"
+          data={{
+            content_ids: [product.id],
+            content_type: "product",
+            content_name: product.name,
+            value: paid / 10 ** minorUnit(product.currency),
+            currency: product.currency,
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** Bouton d'achat aux couleurs de la boutique. */
+function BuyLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "pressable flex h-[54px] w-full items-center justify-center gap-2 rounded-[12px] px-5 text-base font-bold text-white transition-[filter] hover:brightness-110",
+        className,
+      )}
+      style={{ background: "var(--store)" }}
+    >
+      {children}
+      <ArrowRight aria-hidden className="nudge size-5" strokeWidth={2.4} />
+    </Link>
+  );
+}
+
+function Trust({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
+  return (
+    <li className="flex items-start gap-3">
+      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-tint text-brand">
+        <Icon aria-hidden className="size-4" strokeWidth={2} />
+      </span>
+      <span className="flex flex-col">
+        <span className="font-semibold">{title}</span>
+        <span className="text-[13px] leading-snug text-ink-muted">{text}</span>
+      </span>
+    </li>
+  );
+}
+
+function fileIcon(mime: string | null): LucideIcon {
+  if (!mime) return FileText;
+  if (mime.startsWith("image/")) return FileImage;
+  if (mime.startsWith("audio/")) return FileAudio;
+  if (mime.startsWith("video/")) return FileVideo;
+  if (/zip|rar|7z|tar|compressed/.test(mime)) return FileArchive;
+  return FileText;
+}
+
+function formatDuration(seconds: number) {
+  const m = Math.round(seconds / 60);
+  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${Math.max(m, 1)} min`;
+}
+
+function Included({ product, outline }: { product: PublicProduct; outline: ProductOutline }) {
+  const wrap = (title: string, children: React.ReactNode) => (
+    <section aria-label={title} className="flex flex-col gap-3 lg:col-start-1">
+      <h2 className="text-[17px] font-bold">{title}</h2>
+      {children}
+    </section>
+  );
+
+  if (product.type === "file" && outline.files.length > 0) {
+    const total = outline.files.reduce((s, f) => s + Number(f.size || 0), 0);
+    return wrap(
+      "Ce que vous recevez",
+      <div className="overflow-hidden rounded-card border border-line-strong">
+        <ul className="divide-y divide-line">
+          {outline.files.map((f, i) => {
+            const FileIcon = fileIcon(f.mime);
+            return (
+              <li key={i} className="flex items-center gap-3 px-4 py-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-tint text-brand">
+                  <FileIcon aria-hidden className="size-[18px]" strokeWidth={1.9} />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{f.name}</span>
+                <span className="shrink-0 text-xs text-ink-muted tabular-nums">{formatBytes(Number(f.size || 0))}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="flex items-center gap-2 border-t border-line bg-sidebar px-4 py-2.5 text-xs text-ink-muted">
+          <Download aria-hidden className="size-3.5" strokeWidth={2.2} />
+          {outline.files.length > 1 ? `${outline.files.length} fichiers` : "1 fichier"} · {formatBytes(total)} · téléchargement
+          immédiat
+        </div>
+      </div>,
+    );
+  }
+
+  if (product.type === "course") {
+    const lessons = outline.modules.flatMap((m) => m.lessons);
+    if (lessons.length === 0) return null;
+    const seconds = lessons.reduce((s, l) => s + (l.duration ?? 0), 0);
+    const showModules = outline.modules.length > 1;
+    // Numéro de la première leçon de chaque module (numérotation continue).
+    const starts = outline.modules.map((_, i) => outline.modules.slice(0, i).reduce((s, m) => s + m.lessons.length, 0));
+    return wrap(
+      "Programme de la formation",
+      <div className="overflow-hidden rounded-card border border-line-strong">
+        <div className="flex items-center gap-2 border-b border-line bg-sidebar px-4 py-2.5 text-xs font-medium text-ink-soft">
+          <PlayCircle aria-hidden className="size-3.5" strokeWidth={2.2} />
+          {lessons.length > 1 ? `${lessons.length} leçons` : "1 leçon"}
+          {seconds > 0 ? ` · ${formatDuration(seconds)}` : ""} · accès immédiat
+        </div>
+        {outline.modules.map((m, mi) => (
+          <div key={mi}>
+            {showModules ? (
+              <div className="border-b border-line px-4 pt-3 pb-2 text-xs font-bold tracking-wide text-ink-muted uppercase">{m.title}</div>
+            ) : null}
+            <ol className="divide-y divide-line">
+              {m.lessons.map((l, li) => {
+                const n = starts[mi] + li + 1;
+                return (
+                  <li key={li} className="flex items-center gap-3 px-4 py-3">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-tint text-xs font-bold text-brand tabular-nums">
+                      {n}
+                    </span>
+                    <span className="min-w-0 flex-1 text-sm font-medium">{l.title}</span>
+                    {l.preview ? (
+                      <span className="shrink-0 rounded-full bg-accent px-2 text-[11px] leading-5 font-bold text-accent-ink">Aperçu</span>
+                    ) : null}
+                    {l.duration ? <span className="shrink-0 text-xs text-ink-muted tabular-nums">{formatDuration(l.duration)}</span> : null}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        ))}
+      </div>,
+    );
+  }
+
+  if (product.type === "service") {
+    return wrap(
+      "Comment ça se passe",
+      <ol className="flex flex-col gap-3 rounded-card border border-line-strong p-4">
+        {["Vous payez en toute sécurité.", "Vous recevez aussitôt les instructions du vendeur par e-mail.", "Vous convenez ensemble de la suite."].map(
+          (step, i) => (
+            <li key={i} className="flex items-center gap-3 text-sm">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-tint text-xs font-bold text-brand">{i + 1}</span>
+              {step}
+            </li>
+          ),
+        )}
+      </ol>,
+    );
+  }
+
+  return null;
+}
+
+function ProductSkeleton() {
+  return (
+    <div aria-hidden className="mx-auto grid w-full max-w-[1080px] gap-6 px-4 pt-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 lg:pt-10">
+      <div className="aspect-square rounded-panel bg-subtle" />
+      <div className="flex flex-col gap-3">
+        <div className="h-6 w-32 rounded-full bg-subtle" />
+        <div className="h-9 w-4/5 rounded-field bg-subtle" />
+        <div className="h-7 w-40 rounded-field bg-subtle" />
+        <div className="mt-2 h-[54px] rounded-[12px] bg-subtle" />
+      </div>
+    </div>
+  );
+}

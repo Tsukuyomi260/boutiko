@@ -5,6 +5,7 @@ import { Bell, Check, Package, Plus, ShoppingBag, TrendingUp, Wallet } from "luc
 import { LineChart } from "@/components/charts/line-chart";
 import { WeekBars } from "@/components/charts/week-bars";
 import { ADD_PRODUCT_HREF } from "@/components/dashboard/nav";
+import { ShareStep } from "@/components/dashboard/share-step";
 import { Greeting, OwnerInitial } from "@/components/dashboard/store-identity";
 import { OrderStatusBadge } from "@/components/ui/badge";
 import { ButtonLink, buttonClasses } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import { StatCard, Trend } from "@/components/ui/stat-card";
 import { cn } from "@/lib/cn";
 import { getDashboardData } from "@/lib/dashboard";
 import { formatMoney, formatMoneyShort, formatNumber, formatTrend } from "@/lib/format";
+import { checkoutUrl } from "@/lib/links";
 import { getMyStore } from "@/lib/store";
 
 export const metadata: Metadata = { title: "Vue d'ensemble" };
@@ -65,7 +67,13 @@ async function DashboardContent() {
 
   return (
     <>
-      {d.totalOrders === 0 ? <GettingStarted published={d.publishedCount} /> : null}
+      {d.totalOrders === 0 && !(d.publishedCount > 0 && store.linkSharedAt) ? (
+        <GettingStarted
+          published={d.publishedCount}
+          shareUrl={d.latestPublished ? checkoutUrl(store.slug, d.latestPublished.slug) : null}
+          shareName={d.latestPublished?.name ?? store.name}
+        />
+      ) : null}
 
       {/* Téléphone : revenus en grand */}
       <Card variant="brand" className="flex flex-col gap-1 rounded-panel p-4 lg:hidden">
@@ -313,11 +321,16 @@ async function DashboardContent() {
 }
 
 /** Tant qu'il n'y a aucune commande : les 3 étapes pour vendre. */
-function GettingStarted({ published }: { published: number }) {
-  const steps = [
+function GettingStarted({ published, shareUrl, shareName }: { published: number; shareUrl: string | null; shareName: string }) {
+  const steps: { done: boolean; label: string; href?: string; action?: React.ReactNode }[] = [
     { done: true, label: "Créer votre boutique" },
     { done: published > 0, label: "Mettre un produit en ligne", href: ADD_PRODUCT_HREF },
-    { done: false, label: "Partager le lien de paiement sur WhatsApp", href: "/dashboard/produits" },
+    {
+      done: false,
+      label: "Partager le lien de paiement sur WhatsApp",
+      // Pas encore de produit en ligne : rien à partager.
+      action: shareUrl ? <ShareStep url={shareUrl} name={shareName} /> : undefined,
+    },
   ];
   const doneCount = steps.filter((s) => s.done).length;
   return (
@@ -350,7 +363,12 @@ function GettingStarted({ published }: { published: number }) {
           );
           return (
             <li key={s.label}>
-              {s.href && !s.done ? (
+              {s.action && !s.done ? (
+                <div className="flex min-h-12 items-center gap-3">
+                  {content}
+                  <span className="ml-auto">{s.action}</span>
+                </div>
+              ) : s.href && !s.done ? (
                 <Link href={s.href} className="pressable flex h-12 items-center gap-3 rounded-field">
                   {content}
                 </Link>

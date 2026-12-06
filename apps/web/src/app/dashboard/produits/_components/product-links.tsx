@@ -2,6 +2,7 @@
 
 import { useRef, type ReactNode } from "react";
 import { Link2, Share2, ShoppingBag, X } from "lucide-react";
+import { markLinkShared } from "@/app/dashboard/actions";
 import { CopyButton, ShareButton } from "@/components/ui/share-buttons";
 import { cn } from "@/lib/cn";
 import { checkoutUrl, displayUrl, productUrl } from "@/lib/links";
@@ -28,6 +29,9 @@ export function ProductLinks({ storeSlug, productSlug, name }: { storeSlug: stri
     </div>
   );
 }
+
+/** Premier partage : coche l'étape « Partager » de l'accueil. */
+const onShared = () => void markLinkShared().catch(() => {});
 
 function LinkCard({
   icon,
@@ -69,8 +73,8 @@ function LinkCard({
         {displayUrl(url)}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <CopyButton value={url} label="Copier" variant={highlight ? "primary" : "secondary"} />
-        <ShareButton url={url} text={shareText} />
+        <CopyButton value={url} label="Copier" variant={highlight ? "primary" : "secondary"} onDone={onShared} />
+        <ShareButton url={url} text={shareText} onDone={onShared} />
       </div>
     </div>
   );

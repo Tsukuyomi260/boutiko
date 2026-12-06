@@ -1,5 +1,6 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import {
   isHttpsUrl,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/products";
 import { sanitizeRichText } from "@/lib/sanitize";
 import { slugify } from "@/lib/slug";
+import { storeTag } from "@/lib/storefront";
 import { getMyStore, type MyStore } from "@/lib/store";
 import { supabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
@@ -35,6 +37,11 @@ async function context(): Promise<Ctx | Fail> {
   const store = await getMyStore();
   if (!store) return fail("Créez d'abord votre boutique.");
   return { store, supabase: await createClient() };
+}
+
+/** La boutique publique se met à jour tout de suite après une modification. */
+function touch(ctx: Ctx) {
+  updateTag(storeTag(ctx.store.slug));
 }
 
 /** Vérifie que le produit appartient bien à la boutique du vendeur. */
@@ -144,6 +151,7 @@ export async function saveProductBasics(
       .eq("id", existing.id)
       .eq("store_id", ctx.store.id);
     if (error) return fail(GENERIC);
+    touch(ctx);
     return { ok: true, data: { productId: existing.id, slug } };
   }
 
@@ -196,6 +204,7 @@ export async function addProductFile(input: {
     .select("id")
     .single();
   if (error || !data) return fail(GENERIC);
+  touch(ctx);
   return { ok: true, data: { id: data.id as string } };
 }
 
@@ -213,6 +222,7 @@ export async function removeProductFile(input: { fileId: string }): Promise<Acti
   await ctx.supabase.storage.from("product-files").remove([file.storage_path as string]);
   const { error } = await ctx.supabase.from("product_files").delete().eq("id", file.id).eq("store_id", ctx.store.id);
   if (error) return fail(GENERIC);
+  touch(ctx);
   return { ok: true, data: null };
 }
 
@@ -277,6 +287,7 @@ export async function addLesson(input: {
     .select("id")
     .single();
   if (error || !data) return fail(GENERIC);
+  touch(ctx);
   return { ok: true, data: { id: data.id as string, title, videoUrl: videoUrl || null, hasText: Boolean(content) } };
 }
 
@@ -289,6 +300,7 @@ export async function removeLesson(input: { lessonId: string }): Promise<ActionR
     .eq("id", input.lessonId)
     .eq("store_id", ctx.store.id);
   if (error) return fail(GENERIC);
+  touch(ctx);
   return { ok: true, data: null };
 }
 
@@ -318,6 +330,7 @@ export async function saveServiceDetails(input: {
     .eq("id", product.id)
     .eq("store_id", ctx.store.id);
   if (error) return fail(GENERIC);
+  touch(ctx);
   return { ok: true, data: null };
 }
 
@@ -361,6 +374,7 @@ export async function finishProduct(input: {
     .eq("id", product.id)
     .eq("store_id", ctx.store.id);
   if (error) return fail(GENERIC);
+  touch(ctx);
   return { ok: true, data: { productSlug: product.slug, storeSlug: ctx.store.slug } };
 }
 
@@ -438,6 +452,7 @@ export async function updateProduct(input: {
     .eq("id", product.id)
     .eq("store_id", ctx.store.id);
   if (error) return fail(GENERIC);
+  touch(ctx);
   return { ok: true, data: { slug, status: input.status } };
 }
 
@@ -457,5 +472,6 @@ export async function archiveProduct(input: { productId: string }): Promise<Acti
     .maybeSingle();
   if (error) return fail(GENERIC);
   if (!data) return fail("Produit introuvable.");
+  touch(ctx);
   return { ok: true, data: null };
 }

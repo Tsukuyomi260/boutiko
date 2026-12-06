@@ -45,6 +45,8 @@ export type DashboardData = {
   recentOrders: RecentOrder[];
   topProduct: { id: string; name: string; coverUrl: string | null; sales: number } | null;
   publishedCount: number;
+  /** Dernier produit mis en ligne : lien à partager depuis l'accueil. */
+  latestPublished: { slug: string; name: string } | null;
   totalOrders: number;
 };
 
@@ -120,7 +122,13 @@ export async function getDashboardData(store: MyStore): Promise<DashboardData> {
       .eq("orders.store_id", store.id)
       .eq("orders.status", "paid")
       .gte("orders.paid_at", since30),
-    supabase.from("products").select("id", { count: "exact", head: true }).eq("store_id", store.id).eq("status", "published"),
+    supabase
+      .from("products")
+      .select("slug, name", { count: "exact" })
+      .eq("store_id", store.id)
+      .eq("status", "published")
+      .order("published_at", { ascending: false })
+      .limit(1),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("store_id", store.id),
   ]);
 
@@ -238,6 +246,7 @@ export async function getDashboardData(store: MyStore): Promise<DashboardData> {
     recentOrders,
     topProduct,
     publishedCount: publishedRes.count ?? 0,
+    latestPublished: (publishedRes.data?.[0] as { slug: string; name: string } | undefined) ?? null,
     totalOrders: totalRes.count ?? 0,
   };
 }

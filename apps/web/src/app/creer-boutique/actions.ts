@@ -1,8 +1,10 @@
 "use server";
 
+import { revalidateTag } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { findCountry, STORE_COLORS, STORE_DESCRIPTION_MAX } from "@/lib/countries";
 import { slugError } from "@/lib/slug";
+import { storeTag } from "@/lib/storefront";
 import { supabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -99,6 +101,7 @@ export async function saveStore(input: {
     return fail(GENERIC);
   }
   if (!data) return fail("Boutique introuvable. Rechargez la page.");
+  refreshStorefront(slug);
   return { ok: true, data: { storeId: data.id as string } };
 }
 
@@ -124,10 +127,11 @@ export async function saveAppearance(input: {
     .from("stores")
     .update({ logo_url: logoUrl, accent_color: accentColor })
     .eq("id", input.storeId)
-    .select("id")
+    .select("id, slug")
     .maybeSingle();
   if (error) return fail(GENERIC);
   if (!data) return fail("Boutique introuvable. Rechargez la page.");
+  refreshStorefront(data.slug as string);
   return { ok: true, data: null };
 }
 
@@ -146,9 +150,18 @@ export async function saveDescription(input: { storeId: string; description: str
     .from("stores")
     .update({ description: description || null })
     .eq("id", input.storeId)
-    .select("id")
+    .select("id, slug")
     .maybeSingle();
   if (error) return fail(GENERIC);
   if (!data) return fail("Boutique introuvable. Rechargez la page.");
+  refreshStorefront(data.slug as string);
   return { ok: true, data: null };
+}
+
+/**
+ * Boutique publique : nouvelle version dès la visite suivante. (Pas updateTag ici :
+ * il recharge la page de création, qui renvoie au tableau de bord une fois la boutique créée.)
+ */
+function refreshStorefront(slug: string) {
+  revalidateTag(storeTag(slug), "max");
 }

@@ -6,12 +6,16 @@ import {
   LayoutGrid,
   Package,
   Paintbrush,
+  Settings,
   ShoppingBag,
   Tag,
   Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+
+/** Redirige vers l'adresse publique de la boutique du vendeur. */
+export const MY_STORE_HREF = "/dashboard/ma-boutique";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; badgeKey?: "newOrders"; external?: boolean };
 export type NavGroup = { label: string; items: NavItem[] };
@@ -40,7 +44,8 @@ export const sidebarNav: NavGroup[] = [
     label: "Boutique",
     items: [
       { href: "/dashboard/personnaliser", label: "Personnaliser", icon: Paintbrush },
-      { href: "/boutique", label: "Voir ma boutique", icon: ExternalLink, external: true },
+      { href: "/dashboard/parametres", label: "Paramètres", icon: Settings },
+      { href: MY_STORE_HREF, label: "Voir ma boutique", icon: ExternalLink, external: true },
     ],
   },
 ];

@@ -12,6 +12,7 @@ export type MyStore = {
   accentColor: string;
   currency: string;
   country: string | null;
+  linkSharedAt: string | null;
 };
 
 export type MyProfile = { fullName: string | null; firstName: string | null };
@@ -26,7 +27,7 @@ export const getMyStore = cache(async (): Promise<MyStore | null> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("stores")
-    .select("id, name, slug, description, logo_url, accent_color, currency, country")
+    .select("id, name, slug, description, logo_url, accent_color, currency, country, link_shared_at")
     .eq("owner_id", user.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -42,6 +43,7 @@ export const getMyStore = cache(async (): Promise<MyStore | null> => {
     accentColor: data.accent_color,
     currency: data.currency,
     country: data.country,
+    linkSharedAt: data.link_shared_at,
   };
 });
 
