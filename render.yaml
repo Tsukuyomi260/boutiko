@@ -22,9 +22,9 @@ services:
       - key: NODE_ENV
         value: production
       - key: ROOT_DOMAIN
-        value: boutiko.io
+        value: boutiko.org
       - key: WEB_ORIGINS
-        value: https://boutiko.io,https://app.boutiko.io
+        value: https://boutiko.org,https://app.boutiko.org
       - key: DOWNLOAD_LINK_TTL_SECONDS
         value: "300"
       - key: SUPABASE_URL

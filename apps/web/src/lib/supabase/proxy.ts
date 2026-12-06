@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { safeNext } from "@/lib/safe-next";
-import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./env";
+import { supabaseEnv } from "./env";
 
 /** Pages réservées aux vendeurs connectés. */
 const PROTECTED_PREFIXES = ["/dashboard"];
@@ -19,7 +19,7 @@ const startsWithAny = (path: string, prefixes: string[]) =>
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
-  const supabase = createServerClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  const supabase = createServerClient(supabaseEnv().url, supabaseEnv().key, {
     cookies: {
       getAll() {
         return request.cookies.getAll();

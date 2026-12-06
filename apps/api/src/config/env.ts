@@ -31,7 +31,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       .split(',')
       .map((o) => o.trim())
       .filter(Boolean),
-    ROOT_DOMAIN: str('ROOT_DOMAIN', 'boutiko.io'),
+    ROOT_DOMAIN: str('ROOT_DOMAIN', 'boutiko.org'),
   };
 
   if (missing.length > 0) {

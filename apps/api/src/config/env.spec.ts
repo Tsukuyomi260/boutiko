@@ -8,10 +8,10 @@ const base = {
 
 describe('validateEnv', () => {
   it('applies defaults and normalises values', () => {
-    const env = validateEnv({ ...base, WEB_ORIGINS: 'http://localhost:3000, https://app.boutiko.io' });
+    const env = validateEnv({ ...base, WEB_ORIGINS: 'http://localhost:3000, https://app.boutiko.org' });
     expect(env.PORT).toBe(4000);
     expect(env.SUPABASE_URL).toBe('https://abc.supabase.co');
-    expect(env.WEB_ORIGINS).toEqual(['http://localhost:3000', 'https://app.boutiko.io']);
+    expect(env.WEB_ORIGINS).toEqual(['http://localhost:3000', 'https://app.boutiko.org']);
   });
 
   it('names every missing variable', () => {

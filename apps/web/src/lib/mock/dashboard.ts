@@ -9,7 +9,7 @@ import type { OrderStatus } from "@/components/ui/badge";
 export const store = {
   name: "Studio Awa",
   initials: "SA",
-  url: "studio-awa.boutiko.io",
+  url: "studio-awa.boutiko.org",
   ownerFirstName: "Awa",
   currency: "XOF",
 };
