@@ -31,6 +31,8 @@ export function isKnownNetwork(country: string, network: string): boolean {
 export function toInternational(country: string, raw: string): string | null {
   const dial = NETWORKS_BY_COUNTRY[country]?.dial;
   let digits = raw.replace(/[^\d+]/g, '');
+  // Bénin : numéros passés à 10 chiffres (préfixe 01). L'ancien format à 8 chiffres reste très tapé.
+  if (country === 'BJ' && /^\d{8}$/.test(digits)) digits = `01${digits}`;
   if (digits.startsWith('+')) digits = digits.slice(1);
   else if (digits.startsWith('00')) digits = digits.slice(2);
   else if (dial && !digits.startsWith(dial)) digits = dial + digits;

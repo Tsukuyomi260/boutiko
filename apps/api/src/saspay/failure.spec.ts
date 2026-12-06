@@ -24,6 +24,9 @@ describe('toInternational', () => {
     expect(toInternational('BJ', '+229 01 97 50 50 50')).toBe('+2290197505050');
     expect(toInternational('CI', '002250707070707')).toBe('+2250707070707');
   });
+  it('upgrades an old 8-digit Benin number to 10 digits', () => {
+    expect(toInternational('BJ', '97 50 50 50')).toBe('+2290197505050');
+  });
   it('rejects garbage', () => {
     expect(toInternational('BJ', '12')).toBeNull();
   });
