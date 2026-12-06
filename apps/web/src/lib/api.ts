@@ -20,7 +20,8 @@ function baseUrl() {
   return url.replace(/\/+$/, "");
 }
 
-export async function api<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown } = {}): Promise<T> {
+/** token : jeton de session du vendeur, pour les routes réservées aux connectés. */
+export async function api<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; token?: string } = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${baseUrl()}${path}`, {
@@ -28,6 +29,7 @@ export async function api<T>(path: string, init: { method?: "GET" | "POST"; body
       headers: {
         "Content-Type": "application/json",
         "X-Internal-Secret": process.env.INTERNAL_API_SECRET ?? "",
+        ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       cache: "no-store",

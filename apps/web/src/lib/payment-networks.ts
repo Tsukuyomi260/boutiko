@@ -40,3 +40,14 @@ export const PREPAY_OTP = new Set(["orange_ci", "orange_bf"]);
 export function payCountry(code: string | null | undefined) {
   return PAY_COUNTRIES.find((c) => c.code === code) ?? PAY_COUNTRIES[0];
 }
+
+/** Réseau à partir de son code SasPay (« mtn_bj », « card »…). */
+export function findNetwork(code: string | null | undefined): PayNetwork | null {
+  if (!code) return null;
+  if (code === CARD.code) return CARD;
+  for (const c of PAY_COUNTRIES) {
+    const n = c.networks.find((x) => x.code === code);
+    if (n) return n;
+  }
+  return null;
+}

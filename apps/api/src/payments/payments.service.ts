@@ -449,24 +449,7 @@ export class PaymentsService {
       const tr = (order.tracking ?? {}) as Record<string, string | undefined>;
 
       // Acheteur : accès au produit.
-      await this.email.send({
-        to: customer.email,
-        fromName: store.name,
-        replyTo: store.support_email,
-        subject: `Votre achat : ${names}`,
-        html: emailLayout({
-          preheader: `Merci ! Votre produit vous attend.`,
-          title: 'Merci pour votre achat 🎉',
-          intro: `Bonjour ${customer.full_name?.split(' ')[0] ?? ''}, votre paiement est confirmé. Votre produit est disponible tout de suite.`,
-          rows: [
-            ['Produit', names],
-            ['Montant', total],
-            ['Commande', `n° ${order.number}`],
-          ],
-          cta: { label: 'Accéder à mon produit', url: accessUrl, color: store.accent_color },
-          footer: `Gardez cet e-mail : le bouton ci-dessus vous redonne accès à votre achat à tout moment. Une question ? Répondez à cet e-mail pour écrire à ${store.name}.`,
-        }),
-      });
+      await this.sendBuyerEmail({ order, store, customer, names, total, accessUrl });
 
       // Vendeur : nouvelle vente.
       const { data: owner } = await this.db.from('profiles').select('email').eq('id', store.owner_id).maybeSingle();
@@ -509,6 +492,59 @@ export class PaymentsService {
     } catch (e) {
       this.log.error(`Notifications de la commande ${orderId} : ${(e as Error).message}`);
     }
+  }
+
+  /** Renvoie à l'acheteur l'e-mail avec son lien d'accès (bouton « Renvoyer l'accès » du vendeur). */
+  async resendBuyerAccess(orderId: string): Promise<boolean> {
+    const { data: order } = await this.db
+      .from('orders')
+      .select('id, number, store_id, customer_id, currency, total_amount, access_token, status')
+      .eq('id', orderId)
+      .maybeSingle();
+    if (!order || order.status !== 'paid') return false;
+    const [{ data: store }, { data: customer }, { data: items }] = await Promise.all([
+      this.db.from('stores').select('slug, name, accent_color, support_email').eq('id', order.store_id).single(),
+      this.db.from('customers').select('email, full_name').eq('id', order.customer_id).single(),
+      this.db.from('order_items').select('product_name').eq('order_id', order.id),
+    ]);
+    if (!store || !customer) return false;
+    return this.sendBuyerEmail({
+      order,
+      store,
+      customer,
+      names: (items ?? []).map((i) => i.product_name).join(', '),
+      total: formatMoney(Number(order.total_amount), order.currency),
+      accessUrl: this.thankYouUrl(store.slug, order),
+    });
+  }
+
+  private sendBuyerEmail(x: {
+    order: { number: number };
+    store: { name: string; accent_color: string; support_email: string | null };
+    customer: { email: string; full_name: string | null };
+    names: string;
+    total: string;
+    accessUrl: string;
+  }) {
+    const { order, store, customer, names, total, accessUrl } = x;
+    return this.email.send({
+      to: customer.email,
+      fromName: store.name,
+      replyTo: store.support_email,
+      subject: `Votre achat : ${names}`,
+      html: emailLayout({
+        preheader: `Merci ! Votre produit vous attend.`,
+        title: 'Merci pour votre achat 🎉',
+        intro: `Bonjour ${customer.full_name?.split(' ')[0] ?? ''}, votre paiement est confirmé. Votre produit est disponible tout de suite.`,
+        rows: [
+          ['Produit', names],
+          ['Montant', total],
+          ['Commande', `n° ${order.number}`],
+        ],
+        cta: { label: 'Accéder à mon produit', url: accessUrl, color: store.accent_color },
+        footer: `Gardez cet e-mail : le bouton ci-dessus vous redonne accès à votre achat à tout moment. Une question ? Répondez à cet e-mail pour écrire à ${store.name}.`,
+      }),
+    });
   }
 
   /* ─── Outils ──────────────────────────────────────────────────────────── */

@@ -36,6 +36,7 @@ export const ORDER_STATUS = {
   failed: { label: "Échouée", tone: "danger" },
   canceled: { label: "Annulée", tone: "neutral" },
   refunded: { label: "Remboursée", tone: "neutral" },
+  abandoned: { label: "Non finalisée", tone: "neutral" },
 } as const satisfies Record<string, { label: string; tone: Tone }>;
 
 export type OrderStatus = keyof typeof ORDER_STATUS;
@@ -43,4 +44,9 @@ export type OrderStatus = keyof typeof ORDER_STATUS;
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   const { label, tone } = ORDER_STATUS[status];
   return <Badge tone={tone}>{label}</Badge>;
+}
+
+/** Commande restée « en attente » plus de 30 min : l'acheteur n'a pas validé, on l'affiche comme non finalisée. */
+export function displayOrderStatus(status: Exclude<OrderStatus, "abandoned">, createdAt: string, now = Date.now()): OrderStatus {
+  return status === "pending" && now - Date.parse(createdAt) > 30 * 60_000 ? "abandoned" : status;
 }

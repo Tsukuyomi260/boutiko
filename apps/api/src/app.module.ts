@@ -11,6 +11,7 @@ import { EmailService } from './notifications/email.service.js';
 import { MetaCapiService } from './notifications/meta-capi.service.js';
 import { CheckoutController } from './payments/checkout.controller.js';
 import { InternalGuard } from './payments/internal.guard.js';
+import { OrdersController } from './payments/orders.controller.js';
 import { PaymentsService } from './payments/payments.service.js';
 import { SaspayWebhookController } from './payments/saspay-webhook.controller.js';
 import { SaspayClient } from './saspay/saspay.client.js';
@@ -30,7 +31,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       serviceId: 'api',
     }),
   ],
-  controllers: [AppController, MeController, CheckoutController, SaspayWebhookController],
+  controllers: [AppController, MeController, CheckoutController, SaspayWebhookController, OrdersController],
   providers: [
     JwtVerifier,
     SupabaseService,

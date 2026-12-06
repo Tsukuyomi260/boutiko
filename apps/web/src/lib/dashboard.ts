@@ -1,5 +1,5 @@
 import "server-only";
-import type { OrderStatus } from "@/components/ui/badge";
+import { displayOrderStatus, type OrderStatus } from "@/components/ui/badge";
 import { formatMoneyShort } from "@/lib/format";
 import type { MyStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +13,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /** Pays en UTC+0 ; les autres pays proposés sont en UTC+1. */
 const UTC0 = new Set(["CI", "SN", "ML", "BF", "TG", "GN", "GW"]);
-const timeZoneFor = (country: string | null) => (country && UTC0.has(country) ? "Africa/Abidjan" : "Africa/Lagos");
+export const timeZoneFor = (country: string | null) => (country && UTC0.has(country) ? "Africa/Abidjan" : "Africa/Lagos");
 
 export type RecentOrder = {
   id: string;
@@ -129,7 +129,7 @@ export async function getDashboardData(store: MyStore): Promise<DashboardData> {
       .eq("status", "published")
       .order("published_at", { ascending: false })
       .limit(1),
-    supabase.from("orders").select("id", { count: "exact", head: true }).eq("store_id", store.id),
+    supabase.from("orders").select("id", { count: "exact", head: true }).eq("store_id", store.id).eq("status", "paid"),
   ]);
 
   const paid = (paidRes.data ?? []) as { total_amount: number; paid_at: string }[];
@@ -223,7 +223,7 @@ export async function getDashboardData(store: MyStore): Promise<DashboardData> {
       product: items.length > 1 ? `${items[0].product_name} +${items.length - 1}` : (items[0]?.product_name ?? "—"),
       method: methodLabel(lastPayment),
       amount: Number(o.total_amount),
-      status: o.status,
+      status: displayOrderStatus(o.status as Exclude<OrderStatus, "abandoned">, o.created_at, now),
       when: timeAgo(o.created_at, now),
     };
   });
