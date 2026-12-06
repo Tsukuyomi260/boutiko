@@ -31,7 +31,7 @@ async function EditorLoader({ params }: { params: PageProps<"/dashboard/produits
   const { data: p } = await supabase
     .from("products")
     .select(
-      "id, type, status, name, slug, summary, description, cover_url, price_amount, compare_at_amount, currency, external_url, delivery_instructions",
+      "id, type, status, name, slug, summary, description, cover_url, price_amount, compare_at_amount, currency, external_url, delivery_instructions, page_bg_color",
     )
     .eq("id", id)
     .eq("store_id", store.id)
@@ -63,6 +63,7 @@ async function EditorLoader({ params }: { params: PageProps<"/dashboard/produits
     promo: pricing.promo,
     externalUrl: p.external_url ?? "",
     instructions: p.delivery_instructions ?? "",
+    pageBg: p.page_bg_color ?? null,
     files: (files.data ?? []).map((f: { id: string; file_name: string; size_bytes: number | null; mime_type: string | null }) => ({
       id: f.id,
       name: f.file_name,

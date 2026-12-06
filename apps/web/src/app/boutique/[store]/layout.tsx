@@ -26,6 +26,7 @@ async function Shell({ params, children }: { params: LayoutProps<"/boutique/[sto
 
   return (
     <div
+      data-sf-shell
       className="flex min-h-dvh flex-col bg-[var(--sf-bg)]"
       style={{ "--store": store.accentColor, "--sf-bg": store.bgColor } as CSSProperties}
     >

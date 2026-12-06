@@ -13,6 +13,7 @@ import {
   type ProductType,
 } from "@/lib/products";
 import { sanitizeRichText } from "@/lib/sanitize";
+import { backgroundOk } from "@/lib/theme";
 import { slugify } from "@/lib/slug";
 import { storeTag } from "@/lib/storefront";
 import { getMyStore, type MyStore } from "@/lib/store";
@@ -425,6 +426,8 @@ export async function updateProduct(input: {
   description: string;
   externalUrl?: string;
   instructions?: string;
+  /** Fond de la page produit (couleur claire) ; null = fond de la boutique. */
+  pageBgColor?: string | null;
   status: "published" | "draft";
 }): Promise<ActionResult<{ slug: string; status: "published" | "draft" }>> {
   const ctx = await context();
@@ -445,6 +448,8 @@ export async function updateProduct(input: {
   const instructions = cleanInstructions(input.instructions, product.type === "service");
   if ("ok" in instructions) return instructions;
   const afterPurchase = { external_url: externalUrl || null, ...instructions };
+  const pageBg = input.pageBgColor ? String(input.pageBgColor).toUpperCase() : null;
+  if (pageBg && !backgroundOk(pageBg)) return fail("Ce fond est trop foncé : le texte de la page serait difficile à lire.");
 
   if (input.status === "published") {
     const missing = await deliveryMissing(ctx, product.id, product.type, instructions.delivery_instructions);
@@ -460,6 +465,7 @@ export async function updateProduct(input: {
       ...checked,
       ...cleaned,
       ...afterPurchase,
+      ...(input.pageBgColor !== undefined ? { page_bg_color: pageBg } : {}),
       slug,
       status: input.status,
       ...(input.status === "published" && product.status !== "published" ? { published_at: new Date().toISOString() } : {}),

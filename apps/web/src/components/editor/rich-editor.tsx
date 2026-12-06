@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
@@ -12,6 +12,8 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  ChevronLeft,
+  ChevronRight,
   Clapperboard,
   Heading2,
   Heading3,
@@ -217,11 +219,7 @@ function Toolbar({ editor, storeId, stickyTopClass }: { editor: Editor; storeId:
 
   return (
     <div className={cn("sticky z-10 rounded-t-card border-b border-line bg-white/95 backdrop-blur", stickyTopClass)}>
-      <div
-        role="toolbar"
-        aria-label="Mise en forme"
-        className="flex items-center gap-0.5 overflow-x-auto px-1.5 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
+      <ScrollRow>
         <Tool label="Annuler" disabled={!s.canUndo} onClick={run((e) => e.chain().focus().undo().run())}>
           <Undo2 />
         </Tool>
@@ -306,7 +304,7 @@ function Toolbar({ editor, storeId, stickyTopClass }: { editor: Editor; storeId:
             e.target.value = "";
           }}
         />
-      </div>
+      </ScrollRow>
 
       {panel === "color" ? (
         <PanelShell onClose={() => setPanel(null)} title="Couleur du texte">
@@ -459,6 +457,66 @@ function Tool({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * Barre défilante horizontale avec deux petites flèches (souris sans pavé tactile).
+ * Une flèche n'apparaît que s'il reste des outils à voir de son côté.
+ */
+function ScrollRow({ children }: { children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  const update = useCallback(() => {
+    const el = row.current;
+    if (!el) return;
+    setEdges({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+  }, []);
+
+  useEffect(() => {
+    update();
+    const el = row.current;
+    if (!el) return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [update]);
+
+  const scrollBy = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * Math.max(160, (row.current?.clientWidth ?? 300) * 0.6), behavior: "smooth" });
+
+  const arrow = (dir: 1 | -1) => (
+    <button
+      type="button"
+      tabIndex={-1}
+      aria-label={dir === 1 ? "Voir la suite des outils" : "Revenir au début des outils"}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => scrollBy(dir)}
+      className={cn(
+        "absolute top-0 bottom-0 z-[1] flex w-8 items-center text-ink-soft transition-opacity hover:text-ink",
+        dir === 1 ? "right-0 justify-end bg-gradient-to-l from-white via-white/90 to-transparent pr-1" : "left-0 justify-start bg-gradient-to-r from-white via-white/90 to-transparent pl-1",
+      )}
+    >
+      <span className="flex size-6 items-center justify-center rounded-full border border-line-strong bg-white">
+        {dir === 1 ? <ChevronRight aria-hidden className="size-3.5" strokeWidth={2.4} /> : <ChevronLeft aria-hidden className="size-3.5" strokeWidth={2.4} />}
+      </span>
+    </button>
+  );
+
+  return (
+    <div className="relative">
+      {edges.left ? arrow(-1) : null}
+      <div
+        ref={row}
+        role="toolbar"
+        aria-label="Mise en forme"
+        onScroll={update}
+        className="flex items-center gap-0.5 overflow-x-auto px-1.5 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {children}
+      </div>
+      {edges.right ? arrow(1) : null}
+    </div>
   );
 }
 

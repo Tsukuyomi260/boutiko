@@ -23,6 +23,7 @@ import { Button, type ButtonState } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { TextArea } from "@/components/ui/textarea";
 import { cn } from "@/lib/cn";
+import { backgroundOk, BG_PRESETS } from "@/lib/theme";
 import { displayUrl, productUrl } from "@/lib/links";
 import { isEmptyRichText, parsePrice, priceToInput, PRODUCT_SUMMARY_MAX, PRODUCT_TYPES, type ProductType } from "@/lib/products";
 import { CoverPicker } from "../_components/cover-picker";
@@ -46,6 +47,7 @@ export type EditableProduct = {
   promo: number | null;
   externalUrl: string;
   instructions: string;
+  pageBg: string | null;
   files: ExistingFile[];
   lessons: LessonRow[];
 };
@@ -114,6 +116,7 @@ export function ProductEditor({ product, store }: { product: EditableProduct; st
           .join("")
       : product.instructions,
   );
+  const [pageBg, setPageBg] = useState<string | null>(product.pageBg);
   const [fileStatus, setFileStatus] = useState({ done: product.files.length, busy: false });
   const [lessonCount, setLessonCount] = useState(product.lessons.length);
 
@@ -184,6 +187,7 @@ export function ProductEditor({ product, store }: { product: EditableProduct; st
       description,
       externalUrl,
       instructions,
+      pageBgColor: pageBg,
       status: nextStatus,
     });
     if (!res.ok) {
@@ -273,6 +277,7 @@ export function ProductEditor({ product, store }: { product: EditableProduct; st
     if (k === "page")
       return (
         <>
+          <PageBgPicker value={pageBg} onChange={setPageBg} />
           <RichEditor
             label="Description"
             value={description}
@@ -617,5 +622,71 @@ function Tile({ onClick, title, icon, children, className }: { onClick: () => vo
       </span>
       <span className="flex min-w-0 flex-col gap-1">{children}</span>
     </button>
+  );
+}
+
+/** Fond de la page du produit (et de son paiement) : couleurs claires proposées ou personnalisée. */
+function PageBgPicker({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+  const [custom, setCustom] = useState(value && !BG_PRESETS.some((b) => b.value === value) ? value : "#FFFFFF");
+  const ok = backgroundOk(custom);
+  return (
+    <div className="flex flex-col gap-2.5 rounded-card border border-line-strong p-3.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-sm font-semibold">Fond de la page</span>
+        <span className="text-xs text-ink-muted">Page produit et paiement</span>
+      </div>
+      <div role="radiogroup" aria-label="Fond de la page" className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={value === null}
+          onClick={() => onChange(null)}
+          className={cn(
+            "pressable h-9 rounded-full border px-3 text-[13px] font-semibold",
+            value === null ? "border-ink bg-ink text-white" : "border-line-strong text-ink-soft hover:bg-sidebar",
+          )}
+        >
+          Comme la boutique
+        </button>
+        {BG_PRESETS.map((b) => (
+          <button
+            key={b.value}
+            type="button"
+            role="radio"
+            aria-checked={value === b.value}
+            aria-label={b.name}
+            title={b.name}
+            onClick={() => onChange(b.value)}
+            className={cn("pressable size-9 rounded-full ring-1 ring-black/15", value === b.value && "ring-2 ring-ink ring-offset-2")}
+            style={{ background: b.value }}
+          />
+        ))}
+        <label
+          className={cn(
+            "relative flex size-9 cursor-pointer items-center justify-center overflow-hidden rounded-full ring-1 ring-black/15",
+            value === custom && value !== null && !BG_PRESETS.some((b) => b.value === value) && "ring-2 ring-ink ring-offset-2",
+          )}
+          style={{ background: "conic-gradient(from 0deg, #fde2e4, #fff1c1, #d8f3dc, #dbeafe, #ede9fe, #fde2e4)" }}
+          title="Couleur personnalisée"
+        >
+          <span className="sr-only">Couleur personnalisée</span>
+          <input
+            type="color"
+            value={custom}
+            onChange={(e) => {
+              const v = e.target.value.toUpperCase();
+              setCustom(v);
+              if (backgroundOk(v)) onChange(v);
+            }}
+            className="absolute inset-0 cursor-pointer opacity-0"
+          />
+        </label>
+      </div>
+      {!ok ? <span className="text-[13px] text-danger">Trop foncé : choisissez une couleur claire pour garder le texte lisible.</span> : null}
+      <span className="flex items-center gap-2 text-xs text-ink-muted">
+        <span className="size-4 rounded ring-1 ring-black/15" style={{ background: value ?? "#FFFFFF" }} />
+        {value ? `Fond choisi : ${value}` : "Le fond de la boutique est utilisé."} Pensez à enregistrer.
+      </span>
+    </div>
   );
 }

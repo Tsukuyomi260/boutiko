@@ -51,6 +51,8 @@ export type ProductOutline = {
 export type PublicProduct = PublicProductCard & {
   /** HTML déjà nettoyé, prêt à afficher. */
   descriptionHtml: string;
+  /** Fond propre à la page du produit (et de son paiement) ; null = fond de la boutique. */
+  pageBg: string | null;
   outline: ProductOutline;
 };
 
@@ -149,7 +151,7 @@ export async function getStoreProduct(storeSlug: string, productSlug: string): P
   const supabase = createPublicClient();
   const { data } = await supabase
     .from("products")
-    .select(`${CARD_FIELDS}, description`)
+    .select(`${CARD_FIELDS}, description, page_bg_color`)
     .eq("store_id", front.store.id)
     .eq("slug", productSlug)
     .eq("status", "published")
@@ -157,12 +159,13 @@ export async function getStoreProduct(storeSlug: string, productSlug: string): P
   if (!data) return null;
 
   const { data: outline } = await supabase.rpc("public_product_outline", { p_product: data.id });
-  const row = data as CardRow & { description: string | null };
+  const row = data as CardRow & { description: string | null; page_bg_color: string | null };
 
   return {
     ...toCard(row),
     // Déjà nettoyé à l'enregistrement ; on renettoie par sécurité avant d'afficher.
     descriptionHtml: row.description ? sanitizeRichText(row.description) : "",
+    pageBg: row.page_bg_color && backgroundOk(row.page_bg_color) ? row.page_bg_color : null,
     outline: (outline as ProductOutline | null) ?? { files: [], modules: [] },
   };
 }
