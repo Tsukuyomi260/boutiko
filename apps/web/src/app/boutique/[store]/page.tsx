@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Package } from "lucide-react";
 import { ProductCard } from "@/components/storefront/product-card";
 import { TrackView } from "@/components/storefront/track-view";
+import { VerifiedBadge } from "@/components/storefront/verified-badge";
 import { StoreAvatar } from "@/components/store/store-avatar";
 import { storeUrl } from "@/lib/links";
 import { getStorefront } from "@/lib/storefront";
@@ -51,7 +52,10 @@ async function StoreHome({ params }: { params: PageProps<"/boutique/[store]">["p
       <section className="flex flex-col items-center gap-4 text-center motion-safe:animate-rise">
         <StoreAvatar name={store.name} logoUrl={store.logoUrl} color={store.accentColor} size={80} />
         <div className="flex flex-col gap-2">
-          <h1 className="text-[26px] leading-tight font-bold tracking-[-0.02em] lg:text-[32px]">{store.name}</h1>
+          <h1 className="flex items-center justify-center gap-2 text-[26px] leading-tight font-bold tracking-[-0.02em] lg:text-[32px]">
+            {store.name}
+            <VerifiedBadge size={24} />
+          </h1>
           {store.description ? (
             <p className="mx-auto max-w-[560px] text-[15px] leading-relaxed whitespace-pre-line text-ink-soft">{store.description}</p>
           ) : null}

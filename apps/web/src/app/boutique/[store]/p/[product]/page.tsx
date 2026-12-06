@@ -20,6 +20,7 @@ import { BuyButton } from "@/components/storefront/buy-button";
 import { PixelEvent } from "@/components/storefront/meta-pixel";
 import { NetworkLogo } from "@/components/storefront/network-logo";
 import { TrackView } from "@/components/storefront/track-view";
+import { VerifiedBadge } from "@/components/storefront/verified-badge";
 import { Price } from "@/components/storefront/price";
 import { ProductCard } from "@/components/storefront/product-card";
 import { StoreAvatar } from "@/components/store/store-avatar";
@@ -139,15 +140,17 @@ async function ProductView({ params }: { params: Params }) {
             <PaymentLogos />
           </div>
 
-          <div className="flex items-center gap-3 border-t border-line pt-4">
-            <StoreAvatar name={store.name} logoUrl={store.logoUrl} color={store.accentColor} size={40} />
-            <div className="flex min-w-0 flex-col">
+          {/* Vendeur, centré, avec badge de certification */}
+          <Link href={base || "/"} className="pressable flex flex-col items-center gap-2 rounded-card border-t border-line pt-4 text-center">
+            <StoreAvatar name={store.name} logoUrl={store.logoUrl} color={store.accentColor} size={44} />
+            <span className="flex flex-col items-center">
               <span className="text-xs text-ink-muted">Vendu par</span>
-              <Link href={base || "/"} className="truncate text-sm font-semibold hover:underline">
+              <span className="flex items-center gap-1.5 text-[15px] font-semibold">
                 {store.name}
-              </Link>
-            </div>
-          </div>
+                <VerifiedBadge size={17} />
+              </span>
+            </span>
+          </Link>
         </aside>
 
         {/* Ce que l'acheteur reçoit */}
@@ -171,7 +174,7 @@ async function ProductView({ params }: { params: Params }) {
       </article>
 
       {others.length > 0 ? (
-        <section aria-labelledby="more-title" className="border-t border-line bg-white">
+        <section aria-labelledby="more-title" className="border-t border-line">
           <div className="mx-auto flex w-full max-w-[1080px] flex-col gap-4 px-4 pt-8 pb-32 sm:px-6 lg:pb-16">
             <h2 id="more-title" className="text-[17px] font-bold">
               Autres produits de {store.name}
@@ -188,7 +191,7 @@ async function ProductView({ params }: { params: Params }) {
       ) : null}
 
       {/* Barre d'achat toujours visible sur téléphone */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-[var(--sf-bg)] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">
         <div className="mx-auto flex max-w-[640px] items-center gap-3">
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-xs text-ink-muted">{product.name}</span>

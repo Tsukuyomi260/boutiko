@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChevronLeft, ChevronRight, Search, ShoppingBag } from "lucide-react";
+import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { NetworkLogo } from "@/components/storefront/network-logo";
 import { displayOrderStatus, OrderStatusBadge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
@@ -17,7 +18,10 @@ export const metadata: Metadata = { title: "Commandes" };
 export default function OrdersPage(props: PageProps<"/dashboard/commandes">) {
   return (
     <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-4 px-4 py-5 sm:px-6 lg:gap-5 lg:px-8 lg:py-8">
-      <h1 className="text-[22px] font-bold tracking-[-0.02em]">Commandes</h1>
+      <h1 className="flex items-center gap-3 text-[22px] font-bold tracking-[-0.02em]">
+        Commandes
+        <LiveRefresh />
+      </h1>
       <Suspense fallback={<OrdersSkeleton />}>
         <Orders {...props} />
       </Suspense>

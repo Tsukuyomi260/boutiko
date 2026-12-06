@@ -1,89 +1,140 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { ExternalLink } from "lucide-react";
+import Link from "next/link";
+import { Suspense, type CSSProperties, type ReactNode } from "react";
+import { ChevronRight, ExternalLink, Megaphone, MousePointerClick, Palette, UserRound } from "lucide-react";
 import { StoreAvatar } from "@/components/store/store-avatar";
-import { Card } from "@/components/ui/card";
+import { VerifiedBadge } from "@/components/storefront/verified-badge";
 import { CopyButton } from "@/components/ui/share-buttons";
+import { getCurrentUser } from "@/lib/auth";
+import { BUY_BUTTON_STYLES, isBuyButtonStyle } from "@/lib/buy-button";
+import { cn } from "@/lib/cn";
 import { displayUrl, storeUrl } from "@/lib/links";
 import { getMyStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
-import { DEFAULT_BUY_BUTTON_STYLE, isBuyButtonStyle } from "@/lib/buy-button";
-import { BuyButtonPicker } from "./buy-button-picker";
-import { MetaSettingsForm } from "./meta-settings-form";
 
 export const metadata: Metadata = { title: "Paramètres" };
 
+/** Vue d'ensemble en cartes (bento) : tout tient sur un écran, chaque carte ouvre sa page. */
 export default function SettingsPage() {
   return (
-    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5 px-4 py-5 sm:px-6 lg:gap-6 lg:py-8">
+    <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-4 px-4 py-5 sm:px-6 lg:gap-5 lg:py-8">
       <h1 className="text-[22px] font-bold tracking-[-0.02em]">Paramètres</h1>
-      <Suspense fallback={<SettingsSkeleton />}>
-        <Settings />
+      <Suspense fallback={<BentoSkeleton />}>
+        <Bento />
       </Suspense>
     </div>
   );
 }
 
-async function Settings() {
-  const store = await getMyStore();
+async function Bento() {
+  const [store, user] = await Promise.all([getMyStore(), getCurrentUser()]);
   if (!store) return null;
   const supabase = await createClient();
   const [{ data: row }, { data: secrets }] = await Promise.all([
     supabase.from("stores").select("meta_pixel_id, buy_button_style").eq("id", store.id).single(),
-    supabase.from("store_secrets").select("meta_capi_token, meta_test_event_code").eq("store_id", store.id).maybeSingle(),
+    supabase.from("store_secrets").select("meta_capi_token").eq("store_id", store.id).maybeSingle(),
   ]);
   const url = storeUrl(store.slug);
+  const anim = isBuyButtonStyle(row?.buy_button_style) ? row.buy_button_style : "fleche";
+  const animLabel = BUY_BUTTON_STYLES.find((s) => s.value === anim)?.label ?? "Flèche";
+  const meta = !row?.meta_pixel_id ? null : secrets?.meta_capi_token ? "Pixel + API de conversion" : "Pixel seul";
 
   return (
-    <>
-      <section aria-labelledby="store-title" className="flex flex-col gap-3">
-        <h2 id="store-title" className="text-base font-bold">
-          Votre boutique
-        </h2>
-        <Card className="flex flex-col gap-3 border-line-strong">
-          <div className="flex items-center gap-3">
-            <StoreAvatar name={store.name} logoUrl={store.logoUrl} color={store.accentColor} size={44} />
-            <div className="flex min-w-0 flex-col">
-              <strong className="truncate text-[15px] font-semibold">{store.name}</strong>
-              <span className="truncate text-[13px] text-brand-2">{displayUrl(url)}</span>
-            </div>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" style={{ "--store": store.accentColor } as CSSProperties}>
+      {/* Ma boutique : grande carte */}
+      <section className="col-span-2 flex flex-col justify-between gap-4 rounded-panel border border-line-strong p-4 lg:row-span-2 lg:p-5">
+        <div className="flex items-center gap-3">
+          <StoreAvatar name={store.name} logoUrl={store.logoUrl} color={store.accentColor} size={56} />
+          <div className="flex min-w-0 flex-col">
+            <span className="flex items-center gap-1.5 text-[17px] font-bold">
+              <span className="truncate">{store.name}</span>
+              <VerifiedBadge size={16} />
+            </span>
+            <span className="truncate text-[13px] text-brand-2">{displayUrl(url)}</span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <CopyButton value={url} label="Copier le lien" />
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="pressable flex h-11 items-center justify-center gap-2 rounded-field border border-line-strong bg-white px-4 text-sm font-semibold hover:bg-sidebar"
-            >
-              <ExternalLink aria-hidden className="size-4" strokeWidth={2} />
-              Voir
-            </a>
-          </div>
-        </Card>
+        </div>
+        {store.description ? <p className="line-clamp-2 text-sm text-ink-muted">{store.description}</p> : null}
+        <div className="grid grid-cols-2 gap-2">
+          <CopyButton value={url} label="Copier le lien" />
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="pressable flex h-11 items-center justify-center gap-2 rounded-field border border-line-strong bg-white px-4 text-sm font-semibold hover:bg-sidebar"
+          >
+            <ExternalLink aria-hidden className="size-4" strokeWidth={2} />
+            Voir
+          </a>
+        </div>
       </section>
 
-      <BuyButtonPicker
-        initial={isBuyButtonStyle(row?.buy_button_style) ? row.buy_button_style : DEFAULT_BUY_BUTTON_STYLE}
-        color={store.accentColor}
-      />
+      {/* Apparence */}
+      <Tile href="/dashboard/parametres/apparence" icon={<Palette />} title="Apparence" className="col-span-2 sm:col-span-1">
+        <span className="flex items-center gap-1.5">
+          <span className="size-6 rounded-full ring-1 ring-black/15" style={{ background: store.bgColor }} />
+          <span className="size-6 rounded-full" style={{ background: store.accentColor }} />
+          <span className="ml-1 text-[13px] text-ink-muted">Logo, couleurs</span>
+        </span>
+      </Tile>
 
-      <MetaSettingsForm
-        initial={{
-          pixelId: (row?.meta_pixel_id as string | null) ?? "",
-          hasToken: Boolean(secrets?.meta_capi_token),
-          testEventCode: (secrets?.meta_test_event_code as string | null) ?? "",
-        }}
-      />
-    </>
+      {/* Bouton d'achat : aperçu vivant (non cliquable) */}
+      <Tile href="/dashboard/parametres/bouton" icon={<MousePointerClick />} title="Bouton d'achat" className="col-span-2 sm:col-span-1">
+        <span
+          className="buy-btn flex h-9 items-center justify-center gap-1.5 rounded-[10px] text-[13px] font-bold text-white"
+          data-anim={anim}
+          style={{ background: "var(--store)" }}
+        >
+          Acheter <span className="buy-arrow">→</span>
+        </span>
+        <span className="text-[13px] text-ink-muted">Animation : {animLabel}</span>
+      </Tile>
+
+      {/* Meta */}
+      <Tile href="/dashboard/parametres/meta" icon={<Megaphone />} title="Publicité Meta" className="col-span-2 sm:col-span-1">
+        <span className={cn("flex items-center gap-1.5 text-[13px]", meta ? "font-semibold text-brand" : "text-ink-muted")}>
+          <span aria-hidden className={cn("size-2 rounded-full", meta ? "bg-accent" : "bg-line-strong")} />
+          {meta ?? "Non configuré"}
+        </span>
+      </Tile>
+
+      {/* Compte */}
+      <Tile href="/dashboard/compte" icon={<UserRound />} title="Mon compte" className="col-span-2 sm:col-span-1">
+        <span className="truncate text-[13px] text-ink-muted">{user?.email}</span>
+      </Tile>
+    </div>
   );
 }
 
-function SettingsSkeleton() {
+function Tile({ href, icon, title, children, className }: { href: string; icon: ReactNode; title: string; children: ReactNode; className?: string }) {
   return (
-    <div aria-hidden className="flex flex-col gap-5">
-      <div className="h-[150px] rounded-card border border-line-strong" />
-      <div className="h-[420px] rounded-card border border-line-strong" />
+    <Link
+      href={href}
+      className={cn(
+        "pressable group flex min-h-[132px] flex-col justify-between gap-3 rounded-panel border border-line-strong bg-white p-4 transition-colors hover:border-[#c9c9cd]",
+        className,
+      )}
+    >
+      <span className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2.5">
+          <span aria-hidden className="flex size-9 items-center justify-center rounded-full bg-tint text-brand [&_svg]:size-[18px]">
+            {icon}
+          </span>
+          <span className="text-[15px] font-bold">{title}</span>
+        </span>
+        <ChevronRight aria-hidden className="nudge size-4 text-ink-muted group-hover:translate-x-0.5" />
+      </span>
+      <span className="flex flex-col gap-2">{children}</span>
+    </Link>
+  );
+}
+
+function BentoSkeleton() {
+  return (
+    <div aria-hidden className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <div className="col-span-2 h-[280px] rounded-panel bg-subtle lg:row-span-2" />
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="col-span-2 h-[132px] rounded-panel bg-subtle sm:col-span-1" />
+      ))}
     </div>
   );
 }

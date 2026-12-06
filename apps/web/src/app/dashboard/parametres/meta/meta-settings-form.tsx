@@ -5,7 +5,7 @@ import { CheckCircle2, CircleAlert, Send } from "lucide-react";
 import { Button, type ButtonState } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
-import { saveMetaSettings, sendMetaTestEvent } from "./actions";
+import { saveMetaSettings, sendMetaTestEvent } from "../actions";
 
 type Initial = { pixelId: string; hasToken: boolean; testEventCode: string };
 type Errors = Partial<Record<"pixelId" | "token" | "testCode", string>>;
@@ -74,8 +74,8 @@ export function MetaSettingsForm({ initial }: { initial: Initial }) {
   return (
     <section aria-labelledby="meta-title" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="meta-title" className="text-base font-bold">
-          Publicité Meta (Facebook, Instagram)
+        <h2 id="meta-title" className="sr-only">
+          Publicité Meta
         </h2>
         {status && initial.pixelId ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-tint px-2.5 py-1 text-xs font-semibold text-brand">

@@ -6,7 +6,7 @@ import { BuyButton } from "@/components/storefront/buy-button";
 import { LoadingDots } from "@/components/ui/button";
 import { BUY_BUTTON_STYLES, type BuyButtonStyle } from "@/lib/buy-button";
 import { cn } from "@/lib/cn";
-import { saveBuyButtonStyle } from "./actions";
+import { saveBuyButtonStyle } from "../actions";
 
 /** Choix de l'animation du bouton « Acheter », avec un aperçu vivant de chaque style. */
 export function BuyButtonPicker({ initial, color }: { initial: BuyButtonStyle; color: string }) {
@@ -29,14 +29,8 @@ export function BuyButtonPicker({ initial, color }: { initial: BuyButtonStyle; c
   }
 
   return (
-    <section aria-labelledby="buy-title" className="flex flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <h2 id="buy-title" className="text-base font-bold">
-          Bouton d&apos;achat
-        </h2>
-        <p className="text-sm text-ink-muted">Choisissez son animation. Touchez un aperçu pour voir l&apos;effet au clic.</p>
-      </div>
-      <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Animation du bouton d'achat" style={{ "--store": color } as CSSProperties}>
+    <section aria-label="Animation du bouton d'achat" className="flex flex-col gap-3">
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="Animation du bouton d'achat" style={{ "--store": color } as CSSProperties}>
         {BUY_BUTTON_STYLES.map((s) => {
           const active = value === s.value;
           return (

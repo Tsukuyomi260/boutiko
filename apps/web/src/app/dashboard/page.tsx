@@ -5,6 +5,7 @@ import { Banknote, Bell, Check, Package, Plus, ShoppingBag, TrendingUp, Wallet }
 import { LineChart } from "@/components/charts/line-chart";
 import { WeekBars } from "@/components/charts/week-bars";
 import { ADD_PRODUCT_HREF } from "@/components/dashboard/nav";
+import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { ShareStep } from "@/components/dashboard/share-step";
 import { Greeting, OwnerInitial } from "@/components/dashboard/store-identity";
 import { OrderStatusBadge } from "@/components/ui/badge";
@@ -30,7 +31,10 @@ export default function DashboardPage() {
               <Greeting />
             </Suspense>
           </h1>
-          <p className="text-[13px] text-ink-muted">Voici ce qui se passe dans votre boutique.</p>
+          <p className="flex items-center gap-2 text-[13px] text-ink-muted">
+            Voici ce qui se passe dans votre boutique.
+            <LiveRefresh className="py-0.5" />
+          </p>
         </div>
         <div className="hidden items-center gap-2.5 lg:flex">
           <ButtonLink href={ADD_PRODUCT_HREF}>

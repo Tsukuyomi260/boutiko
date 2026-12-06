@@ -4,6 +4,8 @@ import { headers } from "next/headers";
 import { updateTag } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
 import { isBuyButtonStyle } from "@/lib/buy-button";
+import { supabaseEnv } from "@/lib/supabase/env";
+import { backgroundOk, buttonColorOk } from "@/lib/theme";
 import { storeUrl } from "@/lib/links";
 import { sendCapiEvents } from "@/lib/meta/capi";
 import { getMyStore } from "@/lib/store";
@@ -113,6 +115,32 @@ export async function saveBuyButtonStyle(style: string): Promise<SettingsResult>
   if (!ctx) return fail("Votre session a expiré. Reconnectez-vous.");
   if (!isBuyButtonStyle(style)) return fail("Animation inconnue.");
   const { error } = await ctx.supabase.from("stores").update({ buy_button_style: style }).eq("id", ctx.store.id);
+  if (error) return fail(GENERIC);
+  updateTag(storeTag(ctx.store.slug));
+  return { ok: true, data: null };
+}
+
+/** Apparence de la boutique : logo, couleur du bouton, couleur de fond. */
+export async function saveAppearanceSettings(input: {
+  logoUrl: string | null;
+  accentColor: string;
+  bgColor: string;
+}): Promise<SettingsResult> {
+  const ctx = await context();
+  if (!ctx) return fail("Votre session a expiré. Reconnectez-vous.");
+  const accent = String(input.accentColor ?? "").toUpperCase();
+  const bg = String(input.bgColor ?? "").toUpperCase();
+  if (!buttonColorOk(accent)) return fail("Cette couleur est trop claire pour un bouton : le texte blanc serait illisible.");
+  if (!backgroundOk(bg)) return fail("Ce fond est trop foncé : le texte de la boutique serait difficile à lire.");
+  // Le logo doit venir du dossier de CETTE boutique dans notre stockage public.
+  const logoPrefix = `${supabaseEnv().url}/storage/v1/object/public/public-assets/${ctx.store.id}/`;
+  const logo = input.logoUrl ? String(input.logoUrl) : null;
+  if (logo && !logo.startsWith(logoPrefix)) return fail("Logo invalide. Envoyez-le de nouveau.");
+
+  const { error } = await ctx.supabase
+    .from("stores")
+    .update({ logo_url: logo, accent_color: accent, bg_color: bg })
+    .eq("id", ctx.store.id);
   if (error) return fail(GENERIC);
   updateTag(storeTag(ctx.store.slug));
   return { ok: true, data: null };

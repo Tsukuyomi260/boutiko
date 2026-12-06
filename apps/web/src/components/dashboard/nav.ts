@@ -43,7 +43,7 @@ export const sidebarNav: NavGroup[] = [
   {
     label: "Boutique",
     items: [
-      { href: "/dashboard/personnaliser", label: "Personnaliser", icon: Paintbrush },
+      { href: "/dashboard/parametres/apparence", label: "Personnaliser", icon: Paintbrush },
       { href: "/dashboard/parametres", label: "Paramètres", icon: Settings },
       { href: MY_STORE_HREF, label: "Voir ma boutique", icon: ExternalLink, external: true },
     ],

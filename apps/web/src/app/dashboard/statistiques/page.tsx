@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BarChart3, Eye, Percent, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
 import { LineChart } from "@/components/charts/line-chart";
+import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { Flag } from "@/components/storefront/flag";
 import { NetworkLogo } from "@/components/storefront/network-logo";
 import { StatCard } from "@/components/ui/stat-card";
@@ -45,7 +46,10 @@ async function Stats({ searchParams }: PageProps<"/dashboard/statistiques">) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[22px] font-bold tracking-[-0.02em]">Statistiques</h1>
+        <h1 className="flex items-center gap-3 text-[22px] font-bold tracking-[-0.02em]">
+          Statistiques
+          <LiveRefresh />
+        </h1>
         <nav aria-label="Période" className="flex gap-1 rounded-field bg-subtle p-1">
           {PERIODS.map((p) => (
             <Link

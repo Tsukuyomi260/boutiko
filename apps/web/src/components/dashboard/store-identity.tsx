@@ -22,7 +22,7 @@ export async function SidebarStore() {
   if (!store) return <SidebarStoreSkeleton />;
   return (
     <Link
-      href="/dashboard/personnaliser"
+      href="/dashboard/parametres/apparence"
       className="flex items-center gap-2.5 rounded-field border border-line-strong bg-white p-2.5 transition-colors hover:border-[#c9c9cd]"
     >
       <StoreAvatar name={store.name} logoUrl={store.logoUrl} color={store.accentColor} size={32} />
@@ -43,7 +43,7 @@ export async function HeaderStore() {
   const store = await getMyStore();
   if (!store) return <HeaderStoreSkeleton />;
   return (
-    <Link href="/dashboard/personnaliser" className="flex min-w-0 flex-col leading-tight">
+    <Link href="/dashboard/parametres/apparence" className="flex min-w-0 flex-col leading-tight">
       <span className="truncate text-[15px] font-bold">{store.name}</span>
       <span className="truncate text-xs text-ink-muted">{storeHost(store.slug)}</span>
     </Link>
