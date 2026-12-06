@@ -25,9 +25,9 @@ export function ProductCard({ product, href }: { product: PublicProductCard; hre
           </span>
         )}
       </div>
-      <div className="flex flex-col gap-1 px-0.5">
-        <span className="line-clamp-2 text-[15px] leading-snug font-semibold">{product.name}</span>
-        <Price base={product.base} promo={product.promo} currency={product.currency} size="sm" />
+      <div className="flex flex-col items-center gap-1 px-0.5 text-center">
+        <span className="line-clamp-2 text-[15px] leading-snug font-semibold text-balance">{product.name}</span>
+        <Price base={product.base} promo={product.promo} currency={product.currency} size="sm" className="justify-center" />
       </div>
     </Link>
   );

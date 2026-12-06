@@ -116,14 +116,14 @@ async function ProductView({ params }: { params: Params }) {
 
         {/* Achat : sous l'image sur téléphone, colonne collante sur ordinateur */}
         <aside className="flex flex-col gap-5 lg:sticky lg:top-6 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-start">
-          <div className="flex flex-col gap-3 motion-safe:animate-rise">
+          <div className="flex flex-col items-center gap-3 text-center motion-safe:animate-rise">
             <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-subtle px-2.5 py-1 text-xs font-semibold text-ink-soft">
               <Icon aria-hidden className="size-3.5" strokeWidth={2} />
               {PRODUCT_TYPES[product.type].label}
             </span>
-            <h1 className="text-[26px] leading-[1.15] font-bold tracking-[-0.02em] lg:text-[30px]">{product.name}</h1>
+            <h1 className="w-full text-center text-[26px] leading-[1.15] font-bold tracking-[-0.02em] text-balance break-words lg:text-[30px]">{product.name}</h1>
             {product.summary ? <p className="text-[15px] leading-relaxed text-ink-soft">{product.summary}</p> : null}
-            <Price base={product.base} promo={product.promo} currency={product.currency} size="lg" className="mt-1" />
+            <Price base={product.base} promo={product.promo} currency={product.currency} size="lg" className="mt-1 justify-center" />
           </div>
 
           <BuyButton href={buyHref} anim={store.buyButtonStyle} className="hidden lg:flex">
@@ -164,9 +164,9 @@ async function ProductView({ params }: { params: Params }) {
         ) : null}
 
         {/* Rappel en fin de page */}
-        <div className="flex flex-col gap-3 rounded-panel bg-subtle p-5 lg:col-start-1">
-          <span className="text-[15px] font-semibold">{product.name}</span>
-          <Price base={product.base} promo={product.promo} currency={product.currency} />
+        <div className="flex flex-col items-center gap-3 rounded-panel bg-subtle p-5 text-center lg:col-start-1">
+          <span className="text-[15px] font-semibold text-balance">{product.name}</span>
+          <Price base={product.base} promo={product.promo} currency={product.currency} className="justify-center" />
           <BuyButton href={buyHref} anim={store.buyButtonStyle}>
             Acheter maintenant
           </BuyButton>
