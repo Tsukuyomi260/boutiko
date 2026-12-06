@@ -45,7 +45,9 @@ export class SaspayWebhookController {
     const event = String(body.event ?? '');
     const txId = String(body.data?.id ?? '');
     if (event === 'webhook.test') return { received: true };
-    if (!event.startsWith('transaction.') || !txId) return { received: true, ignored: true };
+    // Seuls les statuts finaux comptent (transaction.created arrive avant même notre enregistrement).
+    const FINAL = ['transaction.success', 'transaction.failed', 'transaction.cancelled'];
+    if (!FINAL.includes(event) || !txId) return { received: true, ignored: true };
 
     const db = this.supabase.admin;
     const eventId = `${event}:${txId}`;
