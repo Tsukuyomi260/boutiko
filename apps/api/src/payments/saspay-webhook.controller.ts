@@ -1,4 +1,4 @@
-import { Controller, ForbiddenException, Headers, HttpCode, Logger, Post, Req, type RawBodyRequest } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Head, Headers, HttpCode, Logger, Post, Req, type RawBodyRequest } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 import { Public } from '../auth/auth.guard.js';
@@ -28,6 +28,13 @@ export class SaspayWebhookController {
     this.secret = config.get('SASPAY_WEBHOOK_SECRET', { infer: true });
   }
 
+  /** Vérification de l'adresse par SasPay (création du webhook). */
+  @Get('saspay')
+  @Head('saspay')
+  ping() {
+    return { ok: true };
+  }
+
   @Post('saspay')
   @HttpCode(200)
   async receive(
@@ -36,6 +43,9 @@ export class SaspayWebhookController {
     @Headers('x-webhook-timestamp') timestamp?: string,
   ) {
     const raw = req.rawBody;
+    // Événement de test (création du webhook) : signé avec un secret qu'on ne connaît pas encore.
+    // Il ne déclenche rien, on peut répondre 200 sans signature valide.
+    if ((req.body as WebhookBody | undefined)?.event === 'webhook.test') return { received: true };
     if (!raw || !isValidSaspaySignature(raw, signature, timestamp, this.secret)) {
       this.log.warn('Webhook SasPay refusé : signature invalide ou absente.');
       throw new ForbiddenException('Signature invalide.');
@@ -44,7 +54,6 @@ export class SaspayWebhookController {
     const body = req.body as WebhookBody;
     const event = String(body.event ?? '');
     const txId = String(body.data?.id ?? '');
-    if (event === 'webhook.test') return { received: true };
     // Seuls les statuts finaux comptent (transaction.created arrive avant même notre enregistrement).
     const FINAL = ['transaction.success', 'transaction.failed', 'transaction.cancelled'];
     if (!FINAL.includes(event) || !txId) return { received: true, ignored: true };
