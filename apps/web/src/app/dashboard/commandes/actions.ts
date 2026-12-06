@@ -1,6 +1,7 @@
 "use server";
 
 import { api, ApiError } from "@/lib/api";
+import { getMyStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
 
 /** Renvoie au client l'e-mail avec son lien d'accès. */
@@ -15,4 +16,12 @@ export async function resendAccess(orderId: string): Promise<{ ok: true } | { ok
   } catch (e) {
     return { ok: false, error: e instanceof ApiError ? e.message : "Une erreur est survenue. Réessayez." };
   }
+}
+
+/** Le vendeur a ouvert la page Commandes : la pastille du menu repart de zéro. */
+export async function markOrdersSeen(): Promise<void> {
+  const store = await getMyStore();
+  if (!store) return;
+  const supabase = await createClient();
+  await supabase.from("stores").update({ orders_seen_at: new Date().toISOString() }).eq("id", store.id);
 }

@@ -12,6 +12,8 @@ import { countByFilter, listOrders, ORDERS_PER_PAGE, STATUS_FILTERS, type OrderL
 import { failureLabel } from "@/lib/payment-failures";
 import { findNetwork } from "@/lib/payment-networks";
 import { getMyStore } from "@/lib/store";
+import { createClient } from "@/lib/supabase/server";
+import { MarkOrdersSeen } from "./mark-seen";
 
 export const metadata: Metadata = { title: "Commandes" };
 
@@ -38,7 +40,12 @@ async function Orders({ searchParams }: PageProps<"/dashboard/commandes">) {
   const q = str(sp.q).slice(0, 80);
   const page = Math.max(1, Math.min(1000, Number(str(sp.page)) || 1));
 
-  const [{ items, total }, counts] = await Promise.all([listOrders(store, { filter, q, page }), countByFilter(store)]);
+  const supabase = await createClient();
+  const [{ items, total }, counts, { data: latest }] = await Promise.all([
+    listOrders(store, { filter, q, page }),
+    countByFilter(store),
+    supabase.from("orders").select("paid_at").eq("store_id", store.id).eq("status", "paid").order("paid_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
   const pages = Math.max(1, Math.ceil(total / ORDERS_PER_PAGE));
   const tz = timeZoneFor(store.country);
   const href = (p: { statut?: StatusFilter; q?: string; page?: number }) => {
@@ -72,6 +79,7 @@ async function Orders({ searchParams }: PageProps<"/dashboard/commandes">) {
 
   return (
     <>
+      <MarkOrdersSeen latestPaidAt={latest?.paid_at ?? null} />
       {/* Onglets de statut */}
       <nav aria-label="Filtrer par statut" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
         {STATUS_FILTERS.map((f) => {

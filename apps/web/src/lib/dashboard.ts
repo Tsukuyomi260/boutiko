@@ -262,14 +262,19 @@ export async function getDashboardData(store: MyStore): Promise<DashboardData> {
   };
 }
 
-/** Commandes payées depuis 24 h (pastille du menu). */
+/**
+ * Pastille du menu : ventes payées arrivées depuis la dernière visite de la page Commandes
+ * (au plus 7 jours en arrière si la page n'a jamais été ouverte).
+ */
 export async function getNewOrdersCount(storeId: string): Promise<number> {
   const supabase = await createClient();
+  const { data: store } = await supabase.from("stores").select("orders_seen_at").eq("id", storeId).maybeSingle();
+  const since = store?.orders_seen_at ?? new Date(Date.now() - 7 * DAY).toISOString();
   const { count } = await supabase
     .from("orders")
     .select("id", { count: "exact", head: true })
     .eq("store_id", storeId)
     .eq("status", "paid")
-    .gte("paid_at", new Date(Date.now() - DAY).toISOString());
+    .gt("paid_at", since);
   return count ?? 0;
 }
