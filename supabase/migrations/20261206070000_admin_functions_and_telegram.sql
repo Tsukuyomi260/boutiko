@@ -1,4 +1,4 @@
--- EN ATTENTE DE VALIDATION : pas encore appliquée sur la base.
+-- Appliquée le 2026-12-07.
 --
 -- 1. Fonctions d'administration (réservées aux comptes profiles.role = 'admin') :
 --    admin_overview, admin_payouts, admin_stores, admin_set_store_status.
