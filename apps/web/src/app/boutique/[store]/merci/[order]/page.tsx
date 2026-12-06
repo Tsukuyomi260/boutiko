@@ -9,6 +9,7 @@ import { DrawnCheck } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api";
 import { formatMoney, minorUnit } from "@/lib/format";
 import { formatBytes } from "@/lib/products";
+import { sanitizeRichText } from "@/lib/sanitize";
 import { getStorefront } from "@/lib/storefront";
 import { storeBasePath } from "@/lib/storefront-path";
 import { toEmbedUrl } from "@/lib/video";
@@ -169,13 +170,20 @@ async function ThankYou({ params, searchParams }: PageProps<"/boutique/[store]/m
             </ol>
           ) : null}
 
-          {p.type === "service" ? (
+          {/* Instructions après achat (tous les types) */}
+          {p.instructions || p.externalUrl ? (
             <div className="flex flex-col gap-3 rounded-card border border-line-strong p-4">
               <span className="flex items-center gap-2 text-sm font-semibold">
                 <CalendarCheck aria-hidden className="size-4 text-brand" strokeWidth={2} />
-                Message du vendeur
+                Instructions du vendeur
               </span>
-              {p.instructions ? <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink-soft">{p.instructions}</p> : null}
+              {p.instructions ? (
+                /<[a-z][\s\S]*>/i.test(p.instructions) ? (
+                  <div className="rich-content text-[15px]" dangerouslySetInnerHTML={{ __html: sanitizeRichText(p.instructions) }} />
+                ) : (
+                  <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink-soft">{p.instructions}</p>
+                )
+              ) : null}
               {p.externalUrl ? (
                 <a
                   href={p.externalUrl}

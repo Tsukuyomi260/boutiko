@@ -107,7 +107,7 @@ export function ProductWizard({ store }: { store: WizardStore }) {
     if (step === 4 && productId) {
       setPending(true);
       setPublishState("loading");
-      const res = await finishProduct({ productId, description, publish: true });
+      const res = await finishProduct({ productId, description, publish: true, ...(type !== "service" ? { instructions } : {}) });
       if (!res.ok) {
         setPending(false);
         setPublishState("idle");
@@ -126,7 +126,7 @@ export function ProductWizard({ store }: { store: WizardStore }) {
     if (!productId || pending) return;
     setPending(true);
     setDraftState("loading");
-    const res = await finishProduct({ productId, description, publish: false });
+    const res = await finishProduct({ productId, description, publish: false, ...(type !== "service" ? { instructions } : {}) });
     if (!res.ok) {
       setPending(false);
       setDraftState("idle");
@@ -369,6 +369,28 @@ export function ProductWizard({ store }: { store: WizardStore }) {
               placeholder="Présentez votre produit : ce qu'il contient, à qui il s'adresse, ce que l'acheteur va apprendre ou obtenir…"
               stickyTopClass="top-[92px] lg:top-0"
             />
+            {type !== "service" ? (
+              <details className="group rounded-card border border-line-strong" open={Boolean(instructions)}>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
+                  <span className="flex flex-col">
+                    <span className="text-[15px] font-semibold">Instructions après achat</span>
+                    <span className="text-[13px] text-ink-muted">Facultatif · affichées à l&apos;acheteur juste après le paiement</span>
+                  </span>
+                  <span className="text-[13px] font-semibold text-brand-2 group-open:hidden">Ajouter</span>
+                </summary>
+                <div className="flex flex-col gap-2 px-3.5 pb-3.5">
+                  <RichEditor
+                    label="Instructions"
+                    value={instructions}
+                    onChange={setInstructions}
+                    storeId={store.id}
+                    placeholder="🎉 Merci pour votre achat ! Rejoignez le groupe WhatsApp des élèves…"
+                    stickyTopClass="top-[92px] lg:top-0"
+                  />
+                  {fieldError("instructions") ? <p className="text-[13px] text-danger">{fieldError("instructions")}</p> : null}
+                </div>
+              </details>
+            ) : null}
           </>
         ) : null}
 

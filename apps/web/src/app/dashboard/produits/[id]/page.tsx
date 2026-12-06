@@ -12,7 +12,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export default function EditProductPage({ params }: PageProps<"/dashboard/produits/[id]">) {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[880px] flex-col lg:min-h-0">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[1100px] flex-col lg:min-h-0 lg:px-8">
       <Suspense fallback={<div aria-hidden className="h-[60px] border-b border-line lg:border-0" />}>
         <EditorLoader params={params} />
       </Suspense>

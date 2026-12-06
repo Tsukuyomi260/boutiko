@@ -360,8 +360,9 @@ export class PaymentsService {
           coverUrl: p.cover_url,
           files: (files.data ?? []).map((f) => ({ id: f.id, name: f.file_name, size: Number(f.size_bytes), mime: f.mime_type })),
           lessons: (lessons.data ?? []).map((l) => ({ id: l.id, title: l.title, content: l.content, videoUrl: l.video_url, duration: l.duration_seconds })),
-          instructions: p.type === 'service' ? p.delivery_instructions : null,
-          externalUrl: p.type === 'service' ? p.external_url : null,
+          // Instructions après achat et lien de contact : tous les types de produit.
+          instructions: p.delivery_instructions,
+          externalUrl: p.external_url,
         };
       }),
     );

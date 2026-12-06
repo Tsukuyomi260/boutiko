@@ -304,6 +304,20 @@ export async function removeLesson(input: { lessonId: string }): Promise<ActionR
   return { ok: true, data: null };
 }
 
+/**
+ * Instructions après achat (affichées sur la page d'accès de l'acheteur).
+ * Texte riche nettoyé ; le texte simple (ancien format) est gardé tel quel.
+ */
+function cleanInstructions(raw: string | undefined, required: boolean): { delivery_instructions: string | null } | Fail {
+  const value = str(raw);
+  const plain = value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+  if (required && plain.length < 10) return fail("Expliquez en une phrase ce qui se passe après le paiement.", "instructions");
+  if (!plain && !/<img[\s>/]/i.test(value)) return { delivery_instructions: null };
+  const html = /<[a-z][\s\S]*>/i.test(value) ? sanitizeRichText(value) : value;
+  if (html.length > 20_000) return fail("Instructions trop longues : raccourcissez-les un peu.", "instructions");
+  return { delivery_instructions: html };
+}
+
 /** Service : lien de contact / réservation et consignes après paiement. */
 export async function saveServiceDetails(input: {
   productId: string;
@@ -319,14 +333,12 @@ export async function saveServiceDetails(input: {
   if (externalUrl && !isHttpsUrl(externalUrl)) {
     return fail("Collez un lien complet, par exemple https://wa.me/22990000000", "externalUrl");
   }
-  const instructions = str(input.instructions);
-  if (instructions.length < 10) {
-    return fail("Expliquez en une phrase ce qui se passe après le paiement.", "instructions");
-  }
+  const instructions = cleanInstructions(input.instructions, true);
+  if ("ok" in instructions) return instructions;
 
   const { error } = await ctx.supabase
     .from("products")
-    .update({ external_url: externalUrl || null, delivery_instructions: instructions.slice(0, 2000) })
+    .update({ external_url: externalUrl || null, ...instructions })
     .eq("id", product.id)
     .eq("store_id", ctx.store.id);
   if (error) return fail(GENERIC);
@@ -339,6 +351,8 @@ export async function finishProduct(input: {
   productId: string;
   description: string;
   publish: boolean;
+  /** Instructions après achat (fichier, formation ; le service les donne à l'étape précédente). */
+  instructions?: string;
 }): Promise<ActionResult<{ productSlug: string; storeSlug: string }>> {
   const ctx = await context();
   if ("ok" in ctx) return ctx;
@@ -347,6 +361,8 @@ export async function finishProduct(input: {
 
   const cleaned = cleanDescription(input.description);
   if ("ok" in cleaned) return cleaned;
+  const afterPurchase = input.instructions !== undefined && product.type !== "service" ? cleanInstructions(input.instructions, false) : null;
+  if (afterPurchase && "ok" in afterPurchase) return afterPurchase;
 
   if (input.publish) {
     // Rien à vendre sans contenu : l'acheteur doit recevoir quelque chose.
@@ -369,6 +385,7 @@ export async function finishProduct(input: {
     .from("products")
     .update({
       description: cleaned.description,
+      ...(afterPurchase ?? {}),
       ...(input.publish ? { status: "published", published_at: new Date().toISOString() } : {}),
     })
     .eq("id", product.id)
@@ -420,19 +437,17 @@ export async function updateProduct(input: {
   const cleaned = cleanDescription(input.description);
   if ("ok" in cleaned) return cleaned;
 
-  let service: { external_url: string | null; delivery_instructions: string } | null = null;
-  if (product.type === "service") {
-    const externalUrl = str(input.externalUrl);
-    if (externalUrl && !isHttpsUrl(externalUrl)) {
-      return fail("Collez un lien complet, par exemple https://wa.me/22990000000", "externalUrl");
-    }
-    const instructions = str(input.instructions);
-    if (instructions.length < 10) return fail("Expliquez en une phrase ce qui se passe après le paiement.", "instructions");
-    service = { external_url: externalUrl || null, delivery_instructions: instructions.slice(0, 2000) };
+  // Instructions après achat et lien de contact : tous les types (obligatoires pour un service).
+  const externalUrl = str(input.externalUrl);
+  if (externalUrl && !isHttpsUrl(externalUrl)) {
+    return fail("Collez un lien complet, par exemple https://wa.me/22990000000", "externalUrl");
   }
+  const instructions = cleanInstructions(input.instructions, product.type === "service");
+  if ("ok" in instructions) return instructions;
+  const afterPurchase = { external_url: externalUrl || null, ...instructions };
 
   if (input.status === "published") {
-    const missing = await deliveryMissing(ctx, product.id, product.type, service?.delivery_instructions);
+    const missing = await deliveryMissing(ctx, product.id, product.type, instructions.delivery_instructions);
     if (missing) return fail(missing);
   }
 
@@ -444,7 +459,7 @@ export async function updateProduct(input: {
     .update({
       ...checked,
       ...cleaned,
-      ...(service ?? {}),
+      ...afterPurchase,
       slug,
       status: input.status,
       ...(input.status === "published" && product.status !== "published" ? { published_at: new Date().toISOString() } : {}),
