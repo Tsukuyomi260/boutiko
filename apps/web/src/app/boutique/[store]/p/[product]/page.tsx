@@ -19,6 +19,7 @@ import {
 import { BuyButton } from "@/components/storefront/buy-button";
 import { PixelEvent } from "@/components/storefront/meta-pixel";
 import { NetworkLogo } from "@/components/storefront/network-logo";
+import { TrackView } from "@/components/storefront/track-view";
 import { Price } from "@/components/storefront/price";
 import { ProductCard } from "@/components/storefront/product-card";
 import { StoreAvatar } from "@/components/store/store-avatar";
@@ -199,6 +200,7 @@ async function ProductView({ params }: { params: Params }) {
         </div>
       </div>
 
+      <TrackView store={store.slug} kind="product" product={product.slug} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
 
       {store.metaPixelId ? (

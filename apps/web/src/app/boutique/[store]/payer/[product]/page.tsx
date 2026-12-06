@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { CheckoutForm } from "@/components/storefront/checkout-form";
 import { Price } from "@/components/storefront/price";
+import { TrackView } from "@/components/storefront/track-view";
 import { getStorefront, getStoreProduct } from "@/lib/storefront";
 import { storeBasePath } from "@/lib/storefront-path";
 
@@ -49,6 +50,7 @@ async function Checkout({ params }: { params: PageProps<"/boutique/[store]/payer
         </div>
       </div>
 
+      <TrackView store={storeSlug} kind="checkout" product={product.slug} />
       <CheckoutForm
         storeSlug={storeSlug}
         basePath={base}

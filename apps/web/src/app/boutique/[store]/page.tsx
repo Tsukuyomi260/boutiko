@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Package } from "lucide-react";
 import { ProductCard } from "@/components/storefront/product-card";
+import { TrackView } from "@/components/storefront/track-view";
 import { StoreAvatar } from "@/components/store/store-avatar";
 import { storeUrl } from "@/lib/links";
 import { getStorefront } from "@/lib/storefront";
@@ -46,6 +47,7 @@ async function StoreHome({ params }: { params: PageProps<"/boutique/[store]">["p
 
   return (
     <div className="mx-auto flex w-full max-w-[1080px] flex-col gap-8 px-4 py-8 sm:px-6 lg:gap-10 lg:py-12">
+      <TrackView store={store.slug} kind="store" />
       <section className="flex flex-col items-center gap-4 text-center motion-safe:animate-rise">
         <StoreAvatar name={store.name} logoUrl={store.logoUrl} color={store.accentColor} size={80} />
         <div className="flex flex-col gap-2">
