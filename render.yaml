@@ -8,7 +8,7 @@ services:
     plan: starter # toujours allumé : indispensable pour recevoir les webhooks de paiement
     region: frankfurt # proche de Supabase (Paris) et de l'Afrique de l'Ouest
     rootDir: apps/api
-    buildCommand: corepack enable && pnpm install --frozen-lockfile --filter "@boutiko/api..." && pnpm build
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false --filter "@boutiko/api..." && pnpm run build
     startCommand: node dist/main.js
     healthCheckPath: /
     autoDeploy: true
@@ -24,7 +24,7 @@ services:
       - key: ROOT_DOMAIN
         value: boutiko.org
       - key: WEB_ORIGINS
-        value: https://boutiko.org,https://app.boutiko.org
+        value: https://boutiko.org,https://www.boutiko.org,https://app.boutiko.org
       - key: DOWNLOAD_LINK_TTL_SECONDS
         value: "300"
       - key: SUPABASE_URL

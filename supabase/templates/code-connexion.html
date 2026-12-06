@@ -1,0 +1,49 @@
+<!--
+  Modèle d'e-mail Supabase Auth : code de connexion à 6 chiffres.
+  À coller dans Supabase → Authentication → Emails → Templates,
+  pour « Magic Link » ET « Confirm signup » (nouveaux comptes).
+  Objet conseillé : Votre code Boutiko : {{ .Token }}
+-->
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Votre code Boutiko</title>
+  </head>
+  <body style="margin:0;padding:0;background:#f6f6f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#171717;">
+    <!-- Aperçu dans la liste des e-mails -->
+    <div style="display:none;max-height:0;overflow:hidden;">Votre code : {{ .Token }}. Il expire dans 10 minutes.</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f6f7;">
+      <tr>
+        <td align="center" style="padding:32px 16px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#ffffff;border:1px solid #e2e2e4;border-radius:14px;">
+            <tr>
+              <td style="padding:28px 28px 8px;">
+                <img src="https://boutiko.org/brand/logo-mark.png" width="36" height="36" alt="Boutiko" style="display:block;border:0;" />
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:16px 28px 0;">
+                <h1 style="margin:0;font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-0.01em;">Votre code de connexion</h1>
+                <p style="margin:8px 0 0;font-size:15px;line-height:1.55;color:#4b5563;">Entrez ce code sur Boutiko pour accéder à votre boutique.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:22px 28px;">
+                <div style="background:#e6fbf6;border-radius:12px;padding:18px 12px;text-align:center;font-size:34px;line-height:1;font-weight:700;letter-spacing:10px;color:#0d6a6a;font-family:'SFMono-Regular',Menlo,Consolas,monospace;">{{ .Token }}</div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:0 28px 28px;">
+                <p style="margin:0;font-size:13px;line-height:1.55;color:#6b7280;">Ce code expire dans 10 minutes. Si vous n'avez rien demandé, ignorez cet e-mail : personne ne peut se connecter sans ce code.</p>
+              </td>
+            </tr>
+          </table>
+          <p style="margin:16px 0 0;font-size:12px;color:#6b7280;">Boutiko · Vendez vos produits numériques</p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Bell, Eye, Plus, Search, Share2, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
 import { LineChart } from "@/components/charts/line-chart";
 import { WeekBars } from "@/components/charts/week-bars";
@@ -9,6 +10,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
 import { StatCard, Trend } from "@/components/ui/stat-card";
 import { ADD_PRODUCT_HREF } from "@/components/dashboard/nav";
+import { Greeting, OwnerInitial } from "@/components/dashboard/store-identity";
 import { formatMoney, formatMoneyShort, formatNumber, formatTrend } from "@/lib/format";
 import {
   last7Days,
@@ -32,7 +34,11 @@ export default function DashboardPage() {
       {/* En-tête */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <h1 className="text-[22px] font-bold tracking-[-0.02em]">Bonjour {store.ownerFirstName}</h1>
+          <h1 className="text-[22px] font-bold tracking-[-0.02em]">
+            <Suspense fallback="Bonjour">
+              <Greeting />
+            </Suspense>
+          </h1>
           <p className="text-[13px] text-ink-muted">
             <span className="lg:hidden">{stats.newOrders} nouvelles commandes depuis hier</span>
             <span className="hidden lg:inline">Voici ce qui se passe dans votre boutique aujourd&apos;hui</span>
@@ -51,7 +57,9 @@ export default function DashboardPage() {
             <Bell aria-hidden className="size-5" strokeWidth={1.8} />
           </Link>
           <span className="flex size-11 items-center justify-center rounded-full bg-tint text-sm font-bold text-brand">
-            {store.ownerFirstName.charAt(0)}
+            <Suspense fallback={null}>
+              <OwnerInitial />
+            </Suspense>
           </span>
         </div>
       </div>

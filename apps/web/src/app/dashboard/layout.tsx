@@ -3,15 +3,30 @@ import { SidebarAccount, SidebarAccountSkeleton } from "@/components/dashboard/a
 import { MobileHeader } from "@/components/dashboard/mobile-header";
 import { MobileNav } from "@/components/dashboard/mobile-nav";
 import { Sidebar } from "@/components/dashboard/sidebar";
-import { stats, store } from "@/lib/mock/dashboard";
+import {
+  HeaderStore,
+  HeaderStoreSkeleton,
+  SidebarStore,
+  SidebarStoreSkeleton,
+  StoreGate,
+} from "@/components/dashboard/store-identity";
+import { stats } from "@/lib/mock/dashboard";
 
 export default function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
   const badges = { newOrders: stats.newOrders };
 
   return (
     <div className="flex min-h-dvh">
+      {/* Pas encore de boutique → création guidée. */}
+      <Suspense fallback={null}>
+        <StoreGate />
+      </Suspense>
       <Sidebar
-        store={store}
+        storeCard={
+          <Suspense fallback={<SidebarStoreSkeleton />}>
+            <SidebarStore />
+          </Suspense>
+        }
         badges={badges}
         footer={
           <Suspense fallback={<SidebarAccountSkeleton />}>
@@ -20,7 +35,13 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
         }
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <MobileHeader store={store} />
+        <MobileHeader
+          storeSlot={
+            <Suspense fallback={<HeaderStoreSkeleton />}>
+              <HeaderStore />
+            </Suspense>
+          }
+        />
         {/* pb : laisse la place à la barre du bas sur téléphone */}
         <main className="flex-1 pb-24 lg:pb-0">{children}</main>
       </div>

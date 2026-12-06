@@ -8,14 +8,15 @@ import { Logo } from "@/components/ui/logo";
 import { isActive, sidebarNav } from "./nav";
 
 type SidebarProps = {
-  store: { name: string; initials: string; url: string };
+  /** Carte de la boutique, rendue côté serveur. */
+  storeCard: ReactNode;
   badges: { newOrders: number };
   /** Bas du menu (compte connecté), rendu côté serveur. */
   footer?: ReactNode;
 };
 
 /** Menu latéral, visible à partir des écrans larges (lg). */
-export function Sidebar({ store, badges, footer }: SidebarProps) {
+export function Sidebar({ storeCard, badges, footer }: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -24,18 +25,7 @@ export function Sidebar({ store, badges, footer }: SidebarProps) {
         <Logo />
       </Link>
 
-      <Link
-        href="/dashboard/personnaliser"
-        className="flex items-center gap-2.5 rounded-field border border-line-strong bg-white p-2.5 transition-colors hover:border-[#c9c9cd]"
-      >
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-ink text-xs font-bold text-white">
-          {store.initials}
-        </span>
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-[13px] font-semibold">{store.name}</span>
-          <span className="truncate text-xs text-ink-muted">{store.url}</span>
-        </span>
-      </Link>
+      {storeCard}
 
       {sidebarNav.map((group) => (
         <nav key={group.label} aria-label={group.label} className="flex flex-col gap-0.5">

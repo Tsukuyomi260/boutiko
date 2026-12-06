@@ -4,7 +4,7 @@ import { safeNext } from "@/lib/safe-next";
 import { supabaseEnv } from "./env";
 
 /** Pages réservées aux vendeurs connectés. */
-const PROTECTED_PREFIXES = ["/dashboard"];
+const PROTECTED_PREFIXES = ["/dashboard", "/creer-boutique"];
 /** Pages de connexion : inutiles quand on est déjà connecté. */
 const AUTH_PAGES = ["/connexion"];
 
