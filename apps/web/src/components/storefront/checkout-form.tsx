@@ -335,7 +335,7 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product }: P
                     <NetworkLogo network={n} />
                     <span className="min-w-0 flex-1 leading-tight">
                       {n.label}
-                      {n.code === CARD.code ? <span className="block text-xs font-normal text-ink-muted">Visa, Mastercard</span> : null}
+
                     </span>
                     {active ? (
                       <span className="flex size-5 shrink-0 items-center justify-center rounded-full text-white" style={{ background: "var(--store)" }}>
