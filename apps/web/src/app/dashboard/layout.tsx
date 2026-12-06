@@ -11,10 +11,12 @@ import {
   SidebarStoreSkeleton,
   StoreGate,
 } from "@/components/dashboard/store-identity";
-import { stats } from "@/lib/mock/dashboard";
+import { getNewOrdersCount } from "@/lib/dashboard";
+import { getMyStore } from "@/lib/store";
 
 export default function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
-  const badges = { newOrders: stats.newOrders };
+  // Promesse non attendue : la pastille arrive en différé sans bloquer la page.
+  const badges = { newOrders: newOrdersForMe() };
 
   return (
     <div className="flex min-h-dvh">
@@ -53,4 +55,9 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
       </HideOnFocus>
     </div>
   );
+}
+
+async function newOrdersForMe(): Promise<number> {
+  const store = await getMyStore();
+  return store ? getNewOrdersCount(store.id) : 0;
 }

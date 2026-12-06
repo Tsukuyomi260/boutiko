@@ -20,7 +20,8 @@ export const PRODUCT_TYPES: Record<ProductType, { label: string; description: st
 
 export const PRODUCT_NAME_MAX = 140;
 export const PRODUCT_SUMMARY_MAX = 300;
-export const PRODUCT_DESCRIPTION_MAX = 5000;
+/** Description riche (HTML) : limite large, le texte visible reste bien plus court. */
+export const PRODUCT_DESCRIPTION_MAX = 60_000;
 export const LESSON_TITLE_MAX = 140;
 /** Prix max accepté (unités minimales) : garde-fou contre les fautes de frappe. */
 export const PRICE_MAX = 100_000_000_00;
@@ -110,4 +111,30 @@ export function isHttpsUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Prix : le vendeur saisit un prix de base et, s'il veut, un prix promotionnel.
+ * En base : price_amount = prix payé (promo s'il existe), compare_at_amount = prix de base barré.
+ */
+export function toStoredPricing(base: number, promo: number | null) {
+  return promo != null && promo < base
+    ? { price_amount: promo, compare_at_amount: base }
+    : { price_amount: base, compare_at_amount: null };
+}
+
+export function fromStoredPricing(price: number, compareAt: number | null) {
+  return compareAt != null && compareAt > price ? { base: compareAt, promo: price } : { base: price, promo: null };
+}
+
+/** Pourcentage de réduction arrondi : 15 000 → 7 500 = 50. */
+export function discountPercent(base: number, promo: number): number {
+  return base > 0 ? Math.round((1 - promo / base) * 100) : 0;
+}
+
+/** Texte riche vide ? (« <p></p> » produit par l'éditeur.) */
+export function isEmptyRichText(html: string | null | undefined): boolean {
+  if (!html) return true;
+  if (/<(img|iframe)[\s>/]/i.test(html)) return false;
+  return html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim() === "";
 }

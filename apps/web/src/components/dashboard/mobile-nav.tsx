@@ -4,19 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { CountBadge } from "./count-badge";
 import { ADD_PRODUCT_HREF, isActive, mobileTabs } from "./nav";
 
 /**
  * Barre de navigation du bas, à portée du pouce (téléphone et tablette).
  * Le bouton central vert vif sert l'action la plus fréquente : ajouter un produit.
  */
-export function MobileNav({ badges }: { badges: { newOrders: number } }) {
+export function MobileNav({ badges }: { badges: { newOrders?: Promise<number> } }) {
   const pathname = usePathname();
   const [first, second, third, fourth] = mobileTabs;
 
   const tab = (item: (typeof mobileTabs)[number]) => {
     const active = isActive(pathname, item.href);
-    const badge = item.badgeKey ? badges[item.badgeKey] : 0;
+    const badge = item.badgeKey ? badges[item.badgeKey] : undefined;
     const Icon = item.icon;
     return (
       <Link
@@ -35,11 +36,10 @@ export function MobileNav({ badges }: { badges: { newOrders: number } }) {
           )}
         >
           <Icon aria-hidden className="size-[21px]" strokeWidth={active ? 2.1 : 1.8} />
-          {badge > 0 ? (
-            <span className="absolute -top-1 right-1 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 font-bold text-accent-ink">
-              {badge}
-            </span>
-          ) : null}
+          <CountBadge
+            promise={badge}
+            className="absolute -top-1 right-1 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] leading-4 font-bold text-accent-ink"
+          />
         </span>
         {item.label}
       </Link>

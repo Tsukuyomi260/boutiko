@@ -9,7 +9,6 @@ import { Field } from "@/components/ui/field";
 import { Logo } from "@/components/ui/logo";
 import { Segmented } from "@/components/ui/segmented";
 import { StatCard } from "@/components/ui/stat-card";
-import { last7Days } from "@/lib/mock/dashboard";
 
 export const metadata: Metadata = { title: "Design system", robots: { index: false } };
 
@@ -161,10 +160,21 @@ export default function DesignSystemPage() {
           </Card>
           <Card className="flex flex-col gap-3">
             <CardHeader title="7 derniers jours" description="23 ventes" />
-            <WeekBars days={last7Days} />
+            <WeekBars days={SAMPLE_WEEK} />
           </Card>
         </div>
       </Section>
     </div>
   );
 }
+
+/** Données d'exemple, uniquement pour la page de design. */
+const SAMPLE_WEEK = [
+  { day: "Ven", value: 15_000, label: "15 000 F, 2 ventes" },
+  { day: "Sam", value: 37_500, label: "37 500 F, 5 ventes" },
+  { day: "Dim", value: 22_500, label: "22 500 F, 3 ventes" },
+  { day: "Lun", value: 7_500, label: "7 500 F, 1 vente" },
+  { day: "Mar", value: 40_000, label: "40 000 F, 4 ventes" },
+  { day: "Mer", value: 25_000, label: "25 000 F, 3 ventes" },
+  { day: "Jeu", value: 32_500, label: "32 500 F, 5 ventes" },
+];

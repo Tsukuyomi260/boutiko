@@ -8,8 +8,10 @@ import {
   PRODUCT_DESCRIPTION_MAX,
   PRODUCT_NAME_MAX,
   PRODUCT_SUMMARY_MAX,
+  toStoredPricing,
   type ProductType,
 } from "@/lib/products";
+import { sanitizeRichText } from "@/lib/sanitize";
 import { slugify } from "@/lib/slug";
 import { getMyStore, type MyStore } from "@/lib/store";
 import { supabaseEnv } from "@/lib/supabase/env";
@@ -27,7 +29,7 @@ const fail = (error: string, field?: string): Fail => ({ ok: false, error, field
 const GENERIC = "Une erreur est survenue. Vérifiez votre connexion puis réessayez.";
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
-async function context(): Promise<{ store: MyStore; supabase: Awaited<ReturnType<typeof createClient>> } | Fail> {
+async function context(): Promise<Ctx | Fail> {
   const user = await getCurrentUser();
   if (!user) return fail("Votre session a expiré. Reconnectez-vous.");
   const store = await getMyStore();
@@ -36,7 +38,7 @@ async function context(): Promise<{ store: MyStore; supabase: Awaited<ReturnType
 }
 
 /** Vérifie que le produit appartient bien à la boutique du vendeur. */
-async function ownProduct(ctx: { store: MyStore; supabase: Awaited<ReturnType<typeof createClient>> }, productId: string) {
+async function ownProduct(ctx: Ctx, productId: string) {
   const { data } = await ctx.supabase
     .from("products")
     .select("id, type, slug, status")
@@ -48,7 +50,7 @@ async function ownProduct(ctx: { store: MyStore; supabase: Awaited<ReturnType<ty
 
 /** Adresse unique du produit dans la boutique : guide-couture, guide-couture-2… */
 async function uniqueProductSlug(
-  ctx: { store: MyStore; supabase: Awaited<ReturnType<typeof createClient>> },
+  ctx: Ctx,
   name: string,
   exceptId?: string,
 ) {
@@ -70,32 +72,29 @@ export type BasicsInput = {
   productId?: string | null;
   type: ProductType;
   name: string;
-  price: number | null;
-  compareAt: number | null;
+  /** Prix de base (unités minimales). */
+  basePrice: number | null;
+  /** Prix promotionnel, payé par l'acheteur s'il est renseigné. */
+  promoPrice: number | null;
   summary: string;
   coverUrl: string | null;
 };
 
-/** Étape « Infos » : crée le brouillon, ou le met à jour si on revient en arrière. */
-export async function saveProductBasics(
-  input: BasicsInput,
-): Promise<ActionResult<{ productId: string; slug: string }>> {
-  const ctx = await context();
-  if ("ok" in ctx) return ctx;
+type Ctx = { store: MyStore; supabase: Awaited<ReturnType<typeof createClient>> };
 
-  if (!["file", "course", "service"].includes(input.type)) return fail("Choisissez un type de produit.");
-
+/** Contrôle nom, prix, résumé et image ; renvoie les colonnes à enregistrer. */
+function validateBasics(ctx: Ctx, input: Omit<BasicsInput, "productId" | "type">) {
   const name = str(input.name).replace(/\s+/g, " ");
   if (name.length < 2) return fail("Donnez un nom à votre produit.", "name");
   if (name.length > PRODUCT_NAME_MAX) return fail(`${PRODUCT_NAME_MAX} caractères au maximum.`, "name");
 
-  const price = input.price;
-  if (price == null || !Number.isInteger(price) || price < 0) return fail("Indiquez un prix, ou 0 si c'est gratuit.", "price");
-  if (price > PRICE_MAX) return fail("Ce prix semble trop élevé. Vérifiez-le.", "price");
+  const base = input.basePrice;
+  if (base == null || !Number.isInteger(base) || base < 0) return fail("Indiquez un prix, ou 0 si c'est gratuit.", "base");
+  if (base > PRICE_MAX) return fail("Ce prix semble trop élevé. Vérifiez-le.", "base");
 
-  const compareAt = input.compareAt;
-  if (compareAt != null && (!Number.isInteger(compareAt) || compareAt <= price)) {
-    return fail("Le prix barré doit être plus élevé que le prix de vente.", "compareAt");
+  const promo = input.promoPrice;
+  if (promo != null && (!Number.isInteger(promo) || promo < 0 || promo >= base)) {
+    return fail("Le prix promotionnel doit être plus bas que le prix de base.", "promo");
   }
 
   const summary = str(input.summary);
@@ -105,15 +104,35 @@ export async function saveProductBasics(
   const coverUrl = input.coverUrl ? str(input.coverUrl) : null;
   if (coverUrl && !coverUrl.startsWith(coverPrefix)) return fail("Image invalide. Envoyez-la de nouveau.");
 
-  const values = {
-    type: input.type,
+  return {
     name,
-    price_amount: price,
-    compare_at_amount: compareAt,
+    ...toStoredPricing(base, promo),
     summary: summary || null,
     cover_url: coverUrl,
     currency: ctx.store.currency,
   };
+}
+
+/** Description riche : nettoyée côté serveur, quoi qu'envoie le navigateur. */
+function cleanDescription(raw: string) {
+  const html = sanitizeRichText(str(raw));
+  if (html.length > PRODUCT_DESCRIPTION_MAX) return fail("Description trop longue. Raccourcissez-la un peu.", "description");
+  const empty = html.replace(/<(?!img|iframe)[^>]*>/g, "").replace(/&nbsp;/g, " ").trim() === "";
+  return { description: empty ? null : html };
+}
+
+/** Étape « Infos » : crée le brouillon, ou le met à jour si on revient en arrière. */
+export async function saveProductBasics(
+  input: BasicsInput,
+): Promise<ActionResult<{ productId: string; slug: string }>> {
+  const ctx = await context();
+  if ("ok" in ctx) return ctx;
+
+  if (!["file", "course", "service"].includes(input.type)) return fail("Choisissez un type de produit.");
+  const checked = validateBasics(ctx, input);
+  if ("ok" in checked) return checked;
+  const name = checked.name;
+  const values = { ...checked, type: input.type };
 
   if (input.productId) {
     const existing = await ownProduct(ctx, input.productId);
@@ -313,10 +332,8 @@ export async function finishProduct(input: {
   const product = await ownProduct(ctx, input.productId);
   if (!product) return fail("Produit introuvable. Rechargez la page.");
 
-  const description = str(input.description);
-  if (description.length > PRODUCT_DESCRIPTION_MAX) {
-    return fail(`${PRODUCT_DESCRIPTION_MAX} caractères au maximum.`, "description");
-  }
+  const cleaned = cleanDescription(input.description);
+  if ("ok" in cleaned) return cleaned;
 
   if (input.publish) {
     // Rien à vendre sans contenu : l'acheteur doit recevoir quelque chose.
@@ -338,11 +355,107 @@ export async function finishProduct(input: {
   const { error } = await ctx.supabase
     .from("products")
     .update({
-      description: description || null,
+      description: cleaned.description,
       ...(input.publish ? { status: "published", published_at: new Date().toISOString() } : {}),
     })
     .eq("id", product.id)
     .eq("store_id", ctx.store.id);
   if (error) return fail(GENERIC);
   return { ok: true, data: { productSlug: product.slug, storeSlug: ctx.store.slug } };
+}
+
+/** Vérifie qu'un produit a de quoi être livré avant la mise en ligne. */
+async function deliveryMissing(ctx: Ctx, productId: string, type: ProductType, instructions?: string | null) {
+  if (type === "file") {
+    const { count } = await ctx.supabase
+      .from("product_files")
+      .select("id", { count: "exact", head: true })
+      .eq("product_id", productId);
+    return count ? null : "Ajoutez au moins un fichier avant de mettre en ligne.";
+  }
+  if (type === "course") {
+    const { count } = await ctx.supabase
+      .from("course_lessons")
+      .select("id", { count: "exact", head: true })
+      .eq("product_id", productId);
+    return count ? null : "Ajoutez au moins une leçon avant de mettre en ligne.";
+  }
+  return instructions && instructions.length >= 10 ? null : "Expliquez ce qui se passe après le paiement.";
+}
+
+/** Page « Modifier » : enregistre tout d'un coup. */
+export async function updateProduct(input: {
+  productId: string;
+  name: string;
+  basePrice: number | null;
+  promoPrice: number | null;
+  summary: string;
+  coverUrl: string | null;
+  description: string;
+  externalUrl?: string;
+  instructions?: string;
+  status: "published" | "draft";
+}): Promise<ActionResult<{ slug: string; status: "published" | "draft" }>> {
+  const ctx = await context();
+  if ("ok" in ctx) return ctx;
+  const product = await ownProduct(ctx, input.productId);
+  if (!product || product.status === "archived") return fail("Produit introuvable. Rechargez la page.");
+
+  const checked = validateBasics(ctx, input);
+  if ("ok" in checked) return checked;
+  const cleaned = cleanDescription(input.description);
+  if ("ok" in cleaned) return cleaned;
+
+  let service: { external_url: string | null; delivery_instructions: string } | null = null;
+  if (product.type === "service") {
+    const externalUrl = str(input.externalUrl);
+    if (externalUrl && !isHttpsUrl(externalUrl)) {
+      return fail("Collez un lien complet, par exemple https://wa.me/22990000000", "externalUrl");
+    }
+    const instructions = str(input.instructions);
+    if (instructions.length < 10) return fail("Expliquez en une phrase ce qui se passe après le paiement.", "instructions");
+    service = { external_url: externalUrl || null, delivery_instructions: instructions.slice(0, 2000) };
+  }
+
+  if (input.status === "published") {
+    const missing = await deliveryMissing(ctx, product.id, product.type, service?.delivery_instructions);
+    if (missing) return fail(missing);
+  }
+
+  // L'adresse du produit ne change plus une fois publié : les liens partagés restent valides.
+  const slug = product.status === "draft" && input.status === "draft" ? await uniqueProductSlug(ctx, checked.name, product.id) : product.slug;
+
+  const { error } = await ctx.supabase
+    .from("products")
+    .update({
+      ...checked,
+      ...cleaned,
+      ...(service ?? {}),
+      slug,
+      status: input.status,
+      ...(input.status === "published" && product.status !== "published" ? { published_at: new Date().toISOString() } : {}),
+    })
+    .eq("id", product.id)
+    .eq("store_id", ctx.store.id);
+  if (error) return fail(GENERIC);
+  return { ok: true, data: { slug, status: input.status } };
+}
+
+/**
+ * « Supprimer » : le produit est archivé (retiré de la boutique et de la liste).
+ * Les commandes passées gardent leur historique, les acheteurs gardent l'accès.
+ */
+export async function archiveProduct(input: { productId: string }): Promise<ActionResult> {
+  const ctx = await context();
+  if ("ok" in ctx) return ctx;
+  const { data, error } = await ctx.supabase
+    .from("products")
+    .update({ status: "archived" })
+    .eq("id", input.productId)
+    .eq("store_id", ctx.store.id)
+    .select("id")
+    .maybeSingle();
+  if (error) return fail(GENERIC);
+  if (!data) return fail("Produit introuvable.");
+  return { ok: true, data: null };
 }

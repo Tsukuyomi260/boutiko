@@ -1,0 +1,486 @@
+"use client";
+
+import { useRef, useState, type ReactNode } from "react";
+import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import Image from "@tiptap/extension-image";
+import TextAlign from "@tiptap/extension-text-align";
+import { Color, TextStyle } from "@tiptap/extension-text-style";
+import { Placeholder } from "@tiptap/extensions";
+import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Bold,
+  Clapperboard,
+  Heading2,
+  Heading3,
+  ImagePlus,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  Loader2,
+  Minus,
+  Palette,
+  Pilcrow,
+  Quote,
+  Redo2,
+  Strikethrough,
+  Underline,
+  Undo2,
+  Unlink,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/cn";
+import { resizeImage } from "@/lib/image";
+import { createClient } from "@/lib/supabase/client";
+import { toEmbedUrl } from "@/lib/video";
+import { VideoEmbed } from "./video-embed";
+
+/** Couleurs de texte : lisibles sur fond blanc, cohérentes avec la marque. */
+const TEXT_COLORS = [
+  { value: "#171717", name: "Noir" },
+  { value: "#6B7280", name: "Gris" },
+  { value: "#0D6A6A", name: "Sarcelle" },
+  { value: "#048263", name: "Vert" },
+  { value: "#1D4ED8", name: "Bleu" },
+  { value: "#6D28D9", name: "Violet" },
+  { value: "#BE185D", name: "Rose" },
+  { value: "#C2410C", name: "Orange" },
+  { value: "#B91C1C", name: "Rouge" },
+];
+
+type Panel = null | "link" | "video" | "color";
+
+type RichEditorProps = {
+  /** HTML initial. */
+  value: string;
+  onChange: (html: string) => void;
+  /** Dossier des images : public-assets/<storeId>/content/… */
+  storeId: string;
+  label: string;
+  placeholder?: string;
+  /** Classe « top-… » pour coller la barre d'outils sous un en-tête fixe. */
+  stickyTopClass?: string;
+};
+
+export function RichEditor({ value, onChange, storeId, label, placeholder, stickyTopClass = "top-0" }: RichEditorProps) {
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [2, 3] },
+        code: false,
+        codeBlock: false,
+        link: {
+          openOnClick: false,
+          autolink: true,
+          defaultProtocol: "https",
+          protocols: ["https", "mailto", "tel"],
+          HTMLAttributes: { rel: "noopener noreferrer nofollow", target: "_blank" },
+        },
+      }),
+      TextStyle,
+      Color,
+      TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
+      Image.configure({ HTMLAttributes: { loading: "lazy" } }),
+      VideoEmbed,
+      Placeholder.configure({ placeholder: placeholder ?? "Écrivez ici…" }),
+    ],
+    content: value,
+    editorProps: {
+      attributes: {
+        class: "rich-content min-h-[260px] px-4 py-4 outline-none",
+        "aria-label": label,
+        role: "textbox",
+        "aria-multiline": "true",
+      },
+    },
+    onUpdate: ({ editor }) => onChange(editor.isEmpty ? "" : editor.getHTML()),
+  });
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium">{label}</span>
+      <div className="rounded-card border border-line-strong bg-white transition-colors focus-within:border-brand">
+        {editor ? (
+          <Toolbar editor={editor} storeId={storeId} stickyTopClass={stickyTopClass} />
+        ) : (
+          <div aria-hidden className="h-[52px] rounded-t-card border-b border-line bg-sidebar" />
+        )}
+        <EditorContent editor={editor} />
+      </div>
+      <span className="text-xs text-ink-muted">
+        Astuce : des titres, des images et une vidéo de présentation donnent envie d&apos;acheter.
+      </span>
+    </div>
+  );
+}
+
+function Toolbar({ editor, storeId, stickyTopClass }: { editor: Editor; storeId: string; stickyTopClass: string }) {
+  const [panel, setPanel] = useState<Panel>(null);
+  const [linkValue, setLinkValue] = useState("");
+  const [videoValue, setVideoValue] = useState("");
+  const [panelError, setPanelError] = useState<string>();
+  const [uploading, setUploading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const s = useEditorState({
+    editor,
+    selector: ({ editor: e }) => ({
+      bold: e.isActive("bold"),
+      italic: e.isActive("italic"),
+      underline: e.isActive("underline"),
+      strike: e.isActive("strike"),
+      h2: e.isActive("heading", { level: 2 }),
+      h3: e.isActive("heading", { level: 3 }),
+      paragraph: e.isActive("paragraph"),
+      bullet: e.isActive("bulletList"),
+      ordered: e.isActive("orderedList"),
+      quote: e.isActive("blockquote"),
+      link: e.isActive("link"),
+      color: (e.getAttributes("textStyle").color as string | undefined) ?? null,
+      center: e.isActive({ textAlign: "center" }),
+      right: e.isActive({ textAlign: "right" }),
+      canUndo: e.can().undo(),
+      canRedo: e.can().redo(),
+    }),
+  });
+
+  function toggle(p: Exclude<Panel, null>) {
+    setPanelError(undefined);
+    if (panel === p) return setPanel(null);
+    if (p === "link") setLinkValue((editor.getAttributes("link").href as string | undefined) ?? "");
+    if (p === "video") setVideoValue("");
+    setPanel(p);
+  }
+
+  function applyLink() {
+    const href = linkValue.trim();
+    if (!href) {
+      editor.chain().focus().extendMarkRange("link").unsetLink().run();
+      return setPanel(null);
+    }
+    const normalized = /^(https?:|mailto:|tel:)/i.test(href) ? href : `https://${href}`;
+    try {
+      new URL(normalized);
+    } catch {
+      return setPanelError("Ce lien ne semble pas valide.");
+    }
+    const chain = editor.chain().focus().extendMarkRange("link");
+    if (editor.state.selection.empty && !editor.isActive("link")) {
+      // Pas de texte sélectionné : on insère le lien lui-même.
+      chain.insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href: normalized } }] }).run();
+    } else {
+      chain.setLink({ href: normalized }).run();
+    }
+    setPanel(null);
+  }
+
+  function applyVideo() {
+    const src = toEmbedUrl(videoValue);
+    if (!src) return setPanelError("Collez un lien YouTube ou Vimeo, par exemple https://youtu.be/…");
+    editor.chain().focus().setVideoEmbed({ src }).run();
+    setPanel(null);
+  }
+
+  async function onImage(file: File | undefined) {
+    if (!file) return;
+    setPanel(null);
+    setPanelError(undefined);
+    if (!/^image\/(png|jpe?g|webp|gif)$/.test(file.type)) {
+      setPanelError("Choisissez une image JPG, PNG ou WebP.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const blob = await resizeImage(file, 1600);
+      const ext = blob.type === "image/webp" ? "webp" : "jpg";
+      const path = `${storeId}/content/${crypto.randomUUID()}.${ext}`;
+      const bucket = createClient().storage.from("public-assets");
+      const { error } = await bucket.upload(path, blob, { contentType: blob.type, cacheControl: "31536000" });
+      if (error) throw error;
+      editor.chain().focus().setImage({ src: bucket.getPublicUrl(path).data.publicUrl, alt: "" }).run();
+    } catch {
+      setPanelError("Envoi de l'image impossible. Vérifiez votre connexion.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  const run = (fn: (e: Editor) => void) => () => {
+    setPanel(null);
+    fn(editor);
+  };
+
+  return (
+    <div className={cn("sticky z-10 rounded-t-card border-b border-line bg-white/95 backdrop-blur", stickyTopClass)}>
+      <div
+        role="toolbar"
+        aria-label="Mise en forme"
+        className="flex items-center gap-0.5 overflow-x-auto px-1.5 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        <Tool label="Annuler" disabled={!s.canUndo} onClick={run((e) => e.chain().focus().undo().run())}>
+          <Undo2 />
+        </Tool>
+        <Tool label="Rétablir" disabled={!s.canRedo} onClick={run((e) => e.chain().focus().redo().run())}>
+          <Redo2 />
+        </Tool>
+        <Divider />
+        <Tool label="Texte normal" active={s.paragraph && !s.bullet && !s.ordered && !s.quote} onClick={run((e) => e.chain().focus().setParagraph().run())}>
+          <Pilcrow />
+        </Tool>
+        <Tool label="Titre" active={s.h2} onClick={run((e) => e.chain().focus().toggleHeading({ level: 2 }).run())}>
+          <Heading2 />
+        </Tool>
+        <Tool label="Sous-titre" active={s.h3} onClick={run((e) => e.chain().focus().toggleHeading({ level: 3 }).run())}>
+          <Heading3 />
+        </Tool>
+        <Divider />
+        <Tool label="Gras" active={s.bold} onClick={run((e) => e.chain().focus().toggleBold().run())}>
+          <Bold />
+        </Tool>
+        <Tool label="Italique" active={s.italic} onClick={run((e) => e.chain().focus().toggleItalic().run())}>
+          <Italic />
+        </Tool>
+        <Tool label="Souligné" active={s.underline} onClick={run((e) => e.chain().focus().toggleUnderline().run())}>
+          <Underline />
+        </Tool>
+        <Tool label="Barré" active={s.strike} onClick={run((e) => e.chain().focus().toggleStrike().run())}>
+          <Strikethrough />
+        </Tool>
+        <Tool label="Couleur du texte" active={panel === "color" || Boolean(s.color)} onClick={() => toggle("color")}>
+          <span className="relative flex">
+            <Palette />
+            <span
+              aria-hidden
+              className="absolute -right-1 -bottom-1 size-2.5 rounded-full border border-white"
+              style={{ background: s.color ?? "#171717" }}
+            />
+          </span>
+        </Tool>
+        <Divider />
+        <Tool label="Aligner à gauche" active={!s.center && !s.right} onClick={run((e) => e.chain().focus().setTextAlign("left").run())}>
+          <AlignLeft />
+        </Tool>
+        <Tool label="Centrer" active={s.center} onClick={run((e) => e.chain().focus().setTextAlign("center").run())}>
+          <AlignCenter />
+        </Tool>
+        <Tool label="Aligner à droite" active={s.right} onClick={run((e) => e.chain().focus().setTextAlign("right").run())}>
+          <AlignRight />
+        </Tool>
+        <Divider />
+        <Tool label="Liste à puces" active={s.bullet} onClick={run((e) => e.chain().focus().toggleBulletList().run())}>
+          <List />
+        </Tool>
+        <Tool label="Liste numérotée" active={s.ordered} onClick={run((e) => e.chain().focus().toggleOrderedList().run())}>
+          <ListOrdered />
+        </Tool>
+        <Tool label="Citation" active={s.quote} onClick={run((e) => e.chain().focus().toggleBlockquote().run())}>
+          <Quote />
+        </Tool>
+        <Tool label="Séparateur" onClick={run((e) => e.chain().focus().setHorizontalRule().run())}>
+          <Minus />
+        </Tool>
+        <Divider />
+        <Tool label="Lien" active={panel === "link" || s.link} onClick={() => toggle("link")}>
+          <Link2 />
+        </Tool>
+        <Tool label="Ajouter une image" disabled={uploading} onClick={() => fileInput.current?.click()}>
+          {uploading ? <Loader2 className="animate-spin" /> : <ImagePlus />}
+        </Tool>
+        <Tool label="Ajouter une vidéo" active={panel === "video"} onClick={() => toggle("video")}>
+          <Clapperboard />
+        </Tool>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden
+          onChange={(e) => {
+            void onImage(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+      </div>
+
+      {panel === "color" ? (
+        <PanelShell onClose={() => setPanel(null)} title="Couleur du texte">
+          <div className="flex flex-wrap gap-2">
+            {TEXT_COLORS.map((c) => {
+              const selected = (s.color ?? "").toLowerCase() === c.value.toLowerCase();
+              return (
+                <button
+                  key={c.value}
+                  type="button"
+                  aria-label={c.name}
+                  aria-pressed={selected}
+                  title={c.name}
+                  onClick={() => {
+                    editor.chain().focus().setColor(c.value).run();
+                    setPanel(null);
+                  }}
+                  className={cn(
+                    "pressable flex size-10 items-center justify-center rounded-full border-2",
+                    selected ? "border-ink" : "border-transparent",
+                  )}
+                >
+                  <span aria-hidden className="size-7 rounded-full" style={{ background: c.value }} />
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                editor.chain().focus().unsetColor().run();
+                setPanel(null);
+              }}
+              className="pressable h-10 rounded-full border border-line-strong px-3 text-[13px] font-medium text-ink-soft hover:bg-sidebar"
+            >
+              Par défaut
+            </button>
+          </div>
+        </PanelShell>
+      ) : null}
+
+      {panel === "link" ? (
+        <PanelShell onClose={() => setPanel(null)} title="Lien">
+          <div
+            className="flex flex-col gap-2 sm:flex-row"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                applyLink();
+              }
+            }}
+          >
+            <input
+              autoFocus
+              type="url"
+              inputMode="url"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="https://wa.me/229… ou https://…"
+              value={linkValue}
+              onChange={(e) => setLinkValue(e.target.value)}
+              aria-label="Adresse du lien"
+              className="h-11 min-w-0 flex-1 rounded-field border border-line-strong px-3 text-base outline-none focus:border-brand"
+            />
+            <div className="flex gap-2">
+              {s.link ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    editor.chain().focus().extendMarkRange("link").unsetLink().run();
+                    setPanel(null);
+                  }}
+                >
+                  <Unlink aria-hidden />
+                  Retirer
+                </Button>
+              ) : null}
+              <Button className="flex-1 sm:flex-none" onClick={applyLink}>
+                Appliquer
+              </Button>
+            </div>
+          </div>
+        </PanelShell>
+      ) : null}
+
+      {panel === "video" ? (
+        <PanelShell onClose={() => setPanel(null)} title="Vidéo YouTube ou Vimeo">
+          <div
+            className="flex flex-col gap-2 sm:flex-row"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                applyVideo();
+              }
+            }}
+          >
+            <input
+              autoFocus
+              type="url"
+              inputMode="url"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="https://youtu.be/…"
+              value={videoValue}
+              onChange={(e) => setVideoValue(e.target.value)}
+              aria-label="Lien de la vidéo"
+              className="h-11 min-w-0 flex-1 rounded-field border border-line-strong px-3 text-base outline-none focus:border-brand"
+            />
+            <Button onClick={applyVideo}>Insérer la vidéo</Button>
+          </div>
+        </PanelShell>
+      ) : null}
+
+      {panelError ? (
+        <p role="alert" className="border-t border-line px-3 py-2 text-[13px] text-danger">
+          {panelError}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function Tool({
+  label,
+  active,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  active?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={active ?? undefined}
+      disabled={disabled}
+      // Garde la sélection du texte quand on touche la barre.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      className={cn(
+        "pressable flex size-10 shrink-0 items-center justify-center rounded-[9px] [&_svg]:size-[18px]",
+        active ? "bg-tint text-brand" : "text-ink-soft hover:bg-subtle hover:text-ink",
+        "disabled:pointer-events-none disabled:opacity-35",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Divider() {
+  return <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line-strong" />;
+}
+
+function PanelShell({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2.5 border-t border-line px-3 py-3 motion-safe:animate-fade-in">
+      <div className="flex items-center justify-between">
+        <span className="text-[13px] font-semibold">{title}</span>
+        <button
+          type="button"
+          aria-label="Fermer"
+          onClick={onClose}
+          className="pressable -mr-1 flex size-8 items-center justify-center rounded-[8px] text-ink-muted hover:bg-subtle"
+        >
+          <X aria-hidden className="size-4" />
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}
