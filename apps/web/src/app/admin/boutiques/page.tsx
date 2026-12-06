@@ -74,7 +74,12 @@ async function List({ searchParams }: PageProps<"/admin/boutiques">) {
                 commission {formatMoney(Number(s.commission), "XOF")} · solde {formatMoney(Number(s.balance), "XOF")}
               </span>
             </div>
-            <StoreStatusButton id={s.id} slug={s.slug} status={s.status} />
+            <div className="flex items-center gap-2">
+              <a href={`/admin/produits?boutique=${s.id}&vue=tous`} className="pressable flex h-9 items-center rounded-[8px] px-2.5 text-[13px] font-semibold text-brand-2 hover:bg-subtle">
+                Voir les produits
+              </a>
+              <StoreStatusButton id={s.id} slug={s.slug} status={s.status} />
+            </div>
           </li>
         ))}
       </ul>
