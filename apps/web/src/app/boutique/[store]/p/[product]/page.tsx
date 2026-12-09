@@ -75,7 +75,8 @@ async function ProductView({ params }: { params: Params }) {
   const base = await storeBasePath(storeSlug);
   const buyHref = `${base}/payer/${product.slug}`;
   const paid = product.promo ?? product.base;
-  const others = front.products.filter((p) => p.id !== product.id).slice(0, 4);
+  // Autres produits : seulement si le vendeur l'a activé (Paramètres → Apparence).
+  const others = store.showOtherProducts ? front.products.filter((p) => p.id !== product.id).slice(0, 4) : [];
   const Icon = TYPE_ICONS[product.type];
   const hasDescription = !isEmptyRichText(product.descriptionHtml);
 

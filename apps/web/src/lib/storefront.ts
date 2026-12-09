@@ -29,6 +29,8 @@ export type PublicStore = {
   metaPixelId: string | null;
   buyButtonStyle: BuyButtonStyle;
   bgColor: string;
+  /** Autres produits de la boutique en bas des pages produit (désactivé par défaut). */
+  showOtherProducts: boolean;
 };
 
 export type PublicProductCard = {
@@ -56,7 +58,7 @@ export type PublicProduct = PublicProductCard & {
   outline: ProductOutline;
 };
 
-const STORE_FIELDS = "id, slug, name, description, logo_url, accent_color, currency, country, meta_pixel_id, buy_button_style, bg_color";
+const STORE_FIELDS = "id, slug, name, description, logo_url, accent_color, currency, country, meta_pixel_id, buy_button_style, bg_color, show_other_products";
 const CARD_FIELDS = "id, slug, type, name, summary, cover_url, price_amount, compare_at_amount, currency";
 
 type StoreRow = {
@@ -71,6 +73,7 @@ type StoreRow = {
   meta_pixel_id: string | null;
   buy_button_style: string | null;
   bg_color: string | null;
+  show_other_products: boolean | null;
 };
 
 type CardRow = {
@@ -98,6 +101,7 @@ function toStore(r: StoreRow): PublicStore {
     metaPixelId: r.meta_pixel_id,
     buyButtonStyle: isBuyButtonStyle(r.buy_button_style) ? r.buy_button_style : DEFAULT_BUY_BUTTON_STYLE,
     bgColor: backgroundOk(r.bg_color ?? "") ? r.bg_color! : DEFAULT_BG,
+    showOtherProducts: r.show_other_products === true,
   };
 }
 

@@ -11,6 +11,7 @@ export type MyStore = {
   logoUrl: string | null;
   accentColor: string;
   bgColor: string;
+  showOtherProducts: boolean;
   currency: string;
   country: string | null;
   linkSharedAt: string | null;
@@ -28,7 +29,7 @@ export const getMyStore = cache(async (): Promise<MyStore | null> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("stores")
-    .select("id, name, slug, description, logo_url, accent_color, bg_color, currency, country, link_shared_at")
+    .select("id, name, slug, description, logo_url, accent_color, bg_color, show_other_products, currency, country, link_shared_at")
     .eq("owner_id", user.id)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -43,6 +44,7 @@ export const getMyStore = cache(async (): Promise<MyStore | null> => {
     logoUrl: data.logo_url,
     accentColor: data.accent_color,
     bgColor: data.bg_color ?? "#FFFFFF",
+    showOtherProducts: data.show_other_products === true,
     currency: data.currency,
     country: data.country,
     linkSharedAt: data.link_shared_at,

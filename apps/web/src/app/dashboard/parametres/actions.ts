@@ -190,3 +190,13 @@ export async function disconnectTelegram(): Promise<SettingsResult> {
     .eq("store_id", ctx.store.id);
   return error ? fail(GENERIC) : { ok: true, data: null };
 }
+
+/** Afficher (ou non) les autres produits de la boutique en bas de chaque page produit. */
+export async function saveShowOtherProducts(show: boolean): Promise<SettingsResult> {
+  const ctx = await context();
+  if (!ctx) return fail("Votre session a expiré. Reconnectez-vous.");
+  const { error } = await ctx.supabase.from("stores").update({ show_other_products: Boolean(show) }).eq("id", ctx.store.id);
+  if (error) return fail(GENERIC);
+  updateTag(storeTag(ctx.store.slug));
+  return { ok: true, data: null };
+}

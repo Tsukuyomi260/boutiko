@@ -75,7 +75,7 @@ async function Bento() {
         <span className="flex items-center gap-1.5">
           <span className="size-6 rounded-full ring-1 ring-black/15" style={{ background: store.bgColor }} />
           <span className="size-6 rounded-full" style={{ background: store.accentColor }} />
-          <span className="ml-1 text-[13px] text-ink-muted">Logo, couleurs</span>
+          <span className="ml-1 text-[13px] text-ink-muted">Logo, couleurs, pages produit</span>
         </span>
       </Tile>
 
