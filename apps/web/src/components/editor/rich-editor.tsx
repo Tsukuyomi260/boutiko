@@ -42,31 +42,74 @@ import { createClient } from "@/lib/supabase/client";
 import { toEmbedUrl } from "@/lib/video";
 import { VideoEmbed } from "./video-embed";
 
-/** Couleurs de texte : lisibles sur fond blanc, cohérentes avec la marque. */
-const TEXT_COLORS = [
+type Swatch = { value: string; name: string };
+
+/** Couleurs de texte : lisibles sur fond blanc (le blanc sert sur un fond foncé). */
+const TEXT_COLORS: Swatch[] = [
   { value: "#171717", name: "Noir" },
+  { value: "#374151", name: "Anthracite" },
   { value: "#6B7280", name: "Gris" },
+  { value: "#FFFFFF", name: "Blanc" },
   { value: "#0D6A6A", name: "Sarcelle" },
+  { value: "#0E7490", name: "Turquoise" },
   { value: "#048263", name: "Vert" },
+  { value: "#166534", name: "Vert forêt" },
+  { value: "#4D7C0F", name: "Olive" },
   { value: "#1D4ED8", name: "Bleu" },
+  { value: "#1E3A8A", name: "Bleu nuit" },
+  { value: "#4338CA", name: "Indigo" },
   { value: "#6D28D9", name: "Violet" },
+  { value: "#86198F", name: "Prune" },
   { value: "#BE185D", name: "Rose" },
-  { value: "#C2410C", name: "Orange" },
+  { value: "#9F1239", name: "Framboise" },
   { value: "#B91C1C", name: "Rouge" },
+  { value: "#C2410C", name: "Orange" },
+  { value: "#B45309", name: "Ambre" },
+  { value: "#A16207", name: "Or" },
+  { value: "#78350F", name: "Brun" },
 ];
 
-/** Fonds de texte (surlignage) : clairs, le texte reste lisible dans sa propre couleur. */
-const HIGHLIGHT_COLORS = [
+/** Fonds de texte (surlignage) : clairs pour garder le texte lisible, puis quelques fonds vifs. */
+const HIGHLIGHT_COLORS: Swatch[] = [
   { value: "#FEF08A", name: "Jaune" },
+  { value: "#FEF3C7", name: "Sable" },
+  { value: "#ECFCCB", name: "Citron vert" },
   { value: "#BBF7D0", name: "Vert" },
+  { value: "#CCFBF1", name: "Menthe" },
   { value: "#CCE8E8", name: "Sarcelle" },
+  { value: "#E0F2FE", name: "Ciel" },
   { value: "#BFDBFE", name: "Bleu" },
+  { value: "#E0E7FF", name: "Lavande" },
   { value: "#DDD6FE", name: "Violet" },
+  { value: "#F5D0FE", name: "Lilas" },
   { value: "#FBCFE8", name: "Rose" },
-  { value: "#FED7AA", name: "Orange" },
+  { value: "#FFE4E6", name: "Pêche" },
   { value: "#FECACA", name: "Rouge" },
+  { value: "#FED7AA", name: "Orange" },
   { value: "#E5E7EB", name: "Gris" },
+  { value: "#FACC15", name: "Jaune vif" },
+  { value: "#16A34A", name: "Vert vif" },
+  { value: "#0D6A6A", name: "Sarcelle foncé" },
+  { value: "#2563EB", name: "Bleu vif" },
+  { value: "#DC2626", name: "Rouge vif" },
+  { value: "#171717", name: "Noir" },
 ];
+
+/** Texte noir ou blanc selon la clarté du fond (pour l'aperçu « A » des pastilles). */
+function inkOn(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+  return lum > 150 ? "#171717" : "#FFFFFF";
+}
+
+/** Couleur de l'éditeur (« #abc123 » ou « rgb(…) ») en « #rrggbb » pour le sélecteur libre. */
+function toHex(value: string | null, fallback: string): string {
+  if (!value) return fallback;
+  if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
+  const m = value.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (!m) return fallback;
+  return `#${[m[1], m[2], m[3]].map((x) => Number(x).toString(16).padStart(2, "0")).join("")}`;
+}
 
 type Panel = null | "link" | "video" | "color" | "highlight";
 
@@ -333,83 +376,43 @@ function Toolbar({ editor, storeId, stickyTopClass }: { editor: Editor; storeId:
       </ScrollRow>
 
       {panel === "color" ? (
-        <PanelShell onClose={() => setPanel(null)} title="Couleur du texte">
-          <div className="flex flex-wrap gap-2">
-            {TEXT_COLORS.map((c) => {
-              const selected = (s.color ?? "").toLowerCase() === c.value.toLowerCase();
-              return (
-                <button
-                  key={c.value}
-                  type="button"
-                  aria-label={c.name}
-                  aria-pressed={selected}
-                  title={c.name}
-                  onClick={() => {
-                    editor.chain().focus().setColor(c.value).run();
-                    setPanel(null);
-                  }}
-                  className={cn(
-                    "pressable flex size-10 items-center justify-center rounded-full border-2",
-                    selected ? "border-ink" : "border-transparent",
-                  )}
-                >
-                  <span aria-hidden className="size-7 rounded-full" style={{ background: c.value }} />
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => {
-                editor.chain().focus().unsetColor().run();
-                setPanel(null);
-              }}
-              className="pressable h-10 rounded-full border border-line-strong px-3 text-[13px] font-medium text-ink-soft hover:bg-sidebar"
-            >
-              Par défaut
-            </button>
-          </div>
-        </PanelShell>
+        <ColorPanel
+          title="Couleur du texte"
+          swatches={TEXT_COLORS}
+          current={s.color}
+          variant="text"
+          resetLabel="Par défaut"
+          onClose={() => setPanel(null)}
+          onPick={(v, close) => {
+            editor.chain().focus().setColor(v).run();
+            if (close) setPanel(null);
+          }}
+          onLive={(v) => editor.chain().setColor(v).run()}
+          onReset={() => {
+            editor.chain().focus().unsetColor().run();
+            setPanel(null);
+          }}
+        />
       ) : null}
 
       {panel === "highlight" ? (
-        <PanelShell onClose={() => setPanel(null)} title="Fond du texte">
-          <div className="flex flex-wrap gap-2">
-            {HIGHLIGHT_COLORS.map((c) => {
-              const selected = (s.highlight ?? "").toLowerCase() === c.value.toLowerCase();
-              return (
-                <button
-                  key={c.value}
-                  type="button"
-                  aria-label={c.name}
-                  aria-pressed={selected}
-                  title={c.name}
-                  onClick={() => {
-                    editor.chain().focus().setBackgroundColor(c.value).run();
-                    setPanel(null);
-                  }}
-                  className={cn(
-                    "pressable flex size-10 items-center justify-center rounded-full border-2",
-                    selected ? "border-ink" : "border-transparent",
-                  )}
-                >
-                  <span aria-hidden className="flex size-7 items-center justify-center rounded-md text-[13px] font-bold text-ink" style={{ background: c.value }}>
-                    A
-                  </span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => {
-                editor.chain().focus().unsetBackgroundColor().run();
-                setPanel(null);
-              }}
-              className="pressable h-10 rounded-full border border-line-strong px-3 text-[13px] font-medium text-ink-soft hover:bg-sidebar"
-            >
-              Aucun fond
-            </button>
-          </div>
-        </PanelShell>
+        <ColorPanel
+          title="Fond du texte"
+          swatches={HIGHLIGHT_COLORS}
+          current={s.highlight}
+          variant="background"
+          resetLabel="Aucun fond"
+          onClose={() => setPanel(null)}
+          onPick={(v, close) => {
+            editor.chain().focus().setBackgroundColor(v).run();
+            if (close) setPanel(null);
+          }}
+          onLive={(v) => editor.chain().setBackgroundColor(v).run()}
+          onReset={() => {
+            editor.chain().focus().unsetBackgroundColor().run();
+            setPanel(null);
+          }}
+        />
       ) : null}
 
       {panel === "link" ? (
@@ -589,6 +592,97 @@ function ScrollRow({ children }: { children: ReactNode }) {
 
 function Divider() {
   return <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line-strong" />;
+}
+
+type ColorPanelProps = {
+  title: string;
+  swatches: Swatch[];
+  /** Couleur actuelle de la sélection (« #… » ou « rgb(…) »), null si aucune. */
+  current: string | null;
+  /** text : pastille ronde de la couleur ; background : « A » sur le fond. */
+  variant: "text" | "background";
+  resetLabel: string;
+  onClose: () => void;
+  onPick: (value: string, close: boolean) => void;
+  /** Application en direct pendant le choix libre (sans reprendre le focus). */
+  onLive: (value: string) => void;
+  onReset: () => void;
+};
+
+function ColorPanel({ title, swatches, current, variant, resetLabel, onClose, onPick, onLive, onReset }: ColorPanelProps) {
+  const currentHex = current ? toHex(current, "") : "";
+  const isPreset = swatches.some((c) => c.value.toLowerCase() === currentHex);
+  const [custom, setCustom] = useState(() => toHex(current, variant === "text" ? "#0d6a6a" : "#fef08a"));
+  const customActive = Boolean(currentHex) && !isPreset;
+
+  return (
+    <PanelShell onClose={onClose} title={title}>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1">
+        {swatches.map((c) => {
+          const selected = currentHex === c.value.toLowerCase();
+          return (
+            <button
+              key={c.value}
+              type="button"
+              aria-label={c.name}
+              aria-pressed={selected}
+              title={c.name}
+              onClick={() => onPick(c.value, true)}
+              className={cn(
+                "pressable flex size-10 items-center justify-center justify-self-center rounded-full border-2",
+                selected ? "border-ink" : "border-transparent",
+              )}
+            >
+              {variant === "text" ? (
+                <span aria-hidden className="size-7 rounded-full ring-1 ring-black/10 ring-inset" style={{ background: c.value }} />
+              ) : (
+                <span
+                  aria-hidden
+                  className="flex size-7 items-center justify-center rounded-md text-[13px] font-bold ring-1 ring-black/10 ring-inset"
+                  style={{ background: c.value, color: inkOn(c.value) }}
+                >
+                  A
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label
+          className={cn(
+            "pressable relative flex h-10 cursor-pointer items-center gap-2 rounded-full border pr-3 pl-1.5 text-[13px] font-medium hover:bg-sidebar",
+            customActive ? "border-ink" : "border-line-strong",
+          )}
+        >
+          <span
+            aria-hidden
+            className="size-7 rounded-full"
+            style={{ background: "conic-gradient(#ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444)" }}
+          />
+          Autre couleur
+          {customActive ? <span aria-hidden className="size-4 rounded-full ring-1 ring-black/10 ring-inset" style={{ background: currentHex }} /> : null}
+          <input
+            type="color"
+            value={custom}
+            aria-label={`${title} : choisir une autre couleur`}
+            onChange={(e) => {
+              setCustom(e.target.value);
+              onLive(e.target.value);
+            }}
+            className="absolute inset-0 size-full cursor-pointer opacity-0"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={onReset}
+          className="pressable h-10 rounded-full border border-line-strong px-3 text-[13px] font-medium text-ink-soft hover:bg-sidebar"
+        >
+          {resetLabel}
+        </button>
+      </div>
+    </PanelShell>
+  );
 }
 
 function PanelShell({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
