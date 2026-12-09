@@ -12,6 +12,7 @@ import { MetaCapiService } from './notifications/meta-capi.service.js';
 import { CheckoutController } from './payments/checkout.controller.js';
 import { InternalGuard } from './payments/internal.guard.js';
 import { OrdersController } from './payments/orders.controller.js';
+import { PaymentReconciler } from './payments/payment-reconciler.js';
 import { PaymentsService } from './payments/payments.service.js';
 import { SaspayWebhookController } from './payments/saspay-webhook.controller.js';
 import { SaspayClient } from './saspay/saspay.client.js';
@@ -43,6 +44,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     EmailService,
     MetaCapiService,
     PaymentsService,
+    PaymentReconciler,
     InternalGuard,
     // Toutes les routes exigent une connexion, sauf celles marquées @Public().
     { provide: APP_GUARD, useClass: AuthGuard },

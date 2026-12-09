@@ -394,6 +394,40 @@ export class PaymentsService {
     return signed.signedUrl;
   }
 
+  /**
+   * Rattrapage : revérifie chez SasPay les paiements restés « en attente » (webhook coupé,
+   * acheteur parti avant la fin). Laisse 3 min au parcours normal, ignore au-delà de 7 jours.
+   */
+  async reconcilePending(): Promise<{ checked: number; settled: number }> {
+    if (!this.saspay.configured) return { checked: 0, settled: 0 };
+    const now = Date.now();
+    const { data: rows, error } = await this.db
+      .from('payments')
+      .select('id, provider_reference')
+      .eq('status', 'pending')
+      .not('provider_reference', 'is', null)
+      .lt('created_at', new Date(now - 3 * 60_000).toISOString())
+      .gt('created_at', new Date(now - 7 * 24 * 3_600_000).toISOString())
+      .order('created_at', { ascending: true })
+      .limit(50);
+    if (error) throw new Error(error.message);
+
+    let settled = 0;
+    for (const p of rows ?? []) {
+      try {
+        await this.db.from('payments').update({ last_checked_at: new Date().toISOString() }).eq('id', p.id);
+        const s = await this.saspay.verify(String(p.provider_reference));
+        if (s !== 'PENDING') {
+          await this.settle(p.id, s);
+          settled++;
+        }
+      } catch (e) {
+        this.log.warn(`Rattrapage ${p.id} impossible : ${(e as Error).message}`);
+      }
+    }
+    return { checked: rows?.length ?? 0, settled };
+  }
+
   /* ─── 3. Règlement (webhook ou vérification) ──────────────────────────── */
 
   /** Statut final d'un paiement. Idempotent : peut être appelé plusieurs fois sans effet de bord. */
