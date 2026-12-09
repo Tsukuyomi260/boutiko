@@ -22,7 +22,7 @@ export function sanitizeRichText(html: string): string {
       div: ["data-video-embed"],
       iframe: ["src", "allow", "allowfullscreen", "loading", "title"],
     },
-    allowedStyles: { "*": { color: COLOR, "text-align": ALIGN } },
+    allowedStyles: { "*": { color: COLOR, "background-color": COLOR, "text-align": ALIGN } },
     allowedSchemes: ["https", "mailto", "tel"],
     allowedSchemesByTag: { img: ["https"], iframe: ["https"] },
     allowedIframeHostnames: EMBED_HOSTS,

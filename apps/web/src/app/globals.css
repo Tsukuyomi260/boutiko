@@ -162,6 +162,13 @@
   .rich-content > :first-child {
     margin-top: 0;
   }
+  /* Texte surligné (fond choisi dans l'éditeur) : léger débord, coins doux, propre sur plusieurs lignes. */
+  .rich-content span[style*="background-color"] {
+    padding: 0.1em 0.2em;
+    border-radius: 4px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
   .rich-content a {
     @apply font-medium text-brand-2 underline decoration-brand-2/40 underline-offset-[3px];
   }

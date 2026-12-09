@@ -5,7 +5,7 @@ import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/r
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
 import TextAlign from "@tiptap/extension-text-align";
-import { Color, TextStyle } from "@tiptap/extension-text-style";
+import { BackgroundColor, Color, TextStyle } from "@tiptap/extension-text-style";
 import { Placeholder } from "@tiptap/extensions";
 import {
   AlignCenter,
@@ -17,6 +17,7 @@ import {
   Clapperboard,
   Heading2,
   Heading3,
+  Highlighter,
   ImagePlus,
   Italic,
   Link2,
@@ -54,7 +55,20 @@ const TEXT_COLORS = [
   { value: "#B91C1C", name: "Rouge" },
 ];
 
-type Panel = null | "link" | "video" | "color";
+/** Fonds de texte (surlignage) : clairs, le texte reste lisible dans sa propre couleur. */
+const HIGHLIGHT_COLORS = [
+  { value: "#FEF08A", name: "Jaune" },
+  { value: "#BBF7D0", name: "Vert" },
+  { value: "#CCE8E8", name: "Sarcelle" },
+  { value: "#BFDBFE", name: "Bleu" },
+  { value: "#DDD6FE", name: "Violet" },
+  { value: "#FBCFE8", name: "Rose" },
+  { value: "#FED7AA", name: "Orange" },
+  { value: "#FECACA", name: "Rouge" },
+  { value: "#E5E7EB", name: "Gris" },
+];
+
+type Panel = null | "link" | "video" | "color" | "highlight";
 
 type RichEditorProps = {
   /** HTML initial. */
@@ -86,6 +100,7 @@ export function RichEditor({ value, onChange, storeId, label, placeholder, stick
       }),
       TextStyle,
       Color,
+      BackgroundColor,
       TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
       Image.configure({ HTMLAttributes: { loading: "lazy" } }),
       VideoEmbed,
@@ -144,6 +159,7 @@ function Toolbar({ editor, storeId, stickyTopClass }: { editor: Editor; storeId:
       quote: e.isActive("blockquote"),
       link: e.isActive("link"),
       color: (e.getAttributes("textStyle").color as string | undefined) ?? null,
+      highlight: (e.getAttributes("textStyle").backgroundColor as string | undefined) ?? null,
       center: e.isActive({ textAlign: "center" }),
       right: e.isActive({ textAlign: "right" }),
       canUndo: e.can().undo(),
@@ -259,6 +275,16 @@ function Toolbar({ editor, storeId, stickyTopClass }: { editor: Editor; storeId:
             />
           </span>
         </Tool>
+        <Tool label="Fond du texte" active={panel === "highlight" || Boolean(s.highlight)} onClick={() => toggle("highlight")}>
+          <span className="relative flex">
+            <Highlighter />
+            <span
+              aria-hidden
+              className="absolute -right-1 -bottom-1 size-2.5 rounded-full border border-line-strong"
+              style={{ background: s.highlight ?? "#FFFFFF" }}
+            />
+          </span>
+        </Tool>
         <Divider />
         <Tool label="Aligner à gauche" active={!s.center && !s.right} onClick={run((e) => e.chain().focus().setTextAlign("left").run())}>
           <AlignLeft />
@@ -340,6 +366,47 @@ function Toolbar({ editor, storeId, stickyTopClass }: { editor: Editor; storeId:
               className="pressable h-10 rounded-full border border-line-strong px-3 text-[13px] font-medium text-ink-soft hover:bg-sidebar"
             >
               Par défaut
+            </button>
+          </div>
+        </PanelShell>
+      ) : null}
+
+      {panel === "highlight" ? (
+        <PanelShell onClose={() => setPanel(null)} title="Fond du texte">
+          <div className="flex flex-wrap gap-2">
+            {HIGHLIGHT_COLORS.map((c) => {
+              const selected = (s.highlight ?? "").toLowerCase() === c.value.toLowerCase();
+              return (
+                <button
+                  key={c.value}
+                  type="button"
+                  aria-label={c.name}
+                  aria-pressed={selected}
+                  title={c.name}
+                  onClick={() => {
+                    editor.chain().focus().setBackgroundColor(c.value).run();
+                    setPanel(null);
+                  }}
+                  className={cn(
+                    "pressable flex size-10 items-center justify-center rounded-full border-2",
+                    selected ? "border-ink" : "border-transparent",
+                  )}
+                >
+                  <span aria-hidden className="flex size-7 items-center justify-center rounded-md text-[13px] font-bold text-ink" style={{ background: c.value }}>
+                    A
+                  </span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                editor.chain().focus().unsetBackgroundColor().run();
+                setPanel(null);
+              }}
+              className="pressable h-10 rounded-full border border-line-strong px-3 text-[13px] font-medium text-ink-soft hover:bg-sidebar"
+            >
+              Aucun fond
             </button>
           </div>
         </PanelShell>
