@@ -42,6 +42,16 @@ describe('toInternational', () => {
     expect(isKnownNetwork('ML', 'moov_ml')).toBe(false);
     expect(isKnownNetwork('BF', 'moov_bf')).toBe(true);
   });
+  it('accepts Gabon and Congo-Brazzaville networks', async () => {
+    const { isKnownNetwork } = await import('./networks.js');
+    expect(isKnownNetwork('GA', 'airtel_ga')).toBe(true);
+    expect(isKnownNetwork('GA', 'moov_ga')).toBe(true);
+    expect(isKnownNetwork('CG', 'mtn_cg')).toBe(true);
+    expect(isKnownNetwork('CG', 'airtel_cg')).toBe(true);
+    expect(isKnownNetwork('CG', 'moov_ga')).toBe(false);
+    expect(toInternational('CG', '06 123 4567')).toBe('+242061234567');
+    expect(toInternational('GA', '+241 77 12 34 56')).toBe('+24177123456');
+  });
   it('rejects garbage', () => {
     expect(toInternational('BJ', '12')).toBeNull();
   });

@@ -29,6 +29,8 @@ export const PAY_COUNTRIES: { code: string; name: string; dial: string; networks
   { code: "NE", name: "Niger", dial: "227", networks: [N("airtel_ne", "Airtel Money", "#E40000")] },
   { code: "CM", name: "Cameroun", dial: "237", networks: [N("mtn_cm", "MTN MoMo", "#FFCB05"), N("orange_cm", "Orange Money", "#FF7900")] },
   { code: "GN", name: "Guinée", dial: "224", networks: [N("mtn_gn", "MTN MoMo", "#FFCB05")] },
+  { code: "GA", name: "Gabon", dial: "241", networks: [N("airtel_ga", "Airtel Money", "#E40000"), N("moov_ga", "Moov Money", "#0A62B0")] },
+  { code: "CG", name: "Congo-Brazzaville", dial: "242", networks: [N("mtn_cg", "MTN MoMo", "#FFCB05"), N("airtel_cg", "Airtel Money", "#E40000")] },
   { code: "CD", name: "Congo (RDC)", dial: "243", networks: [N("vodacom_cd", "M-Pesa", "#E60000"), N("orange_cd", "Orange Money", "#FF7900"), N("airtel_cd", "Airtel Money", "#E40000")] },
 ];
 

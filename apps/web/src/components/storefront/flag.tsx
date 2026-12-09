@@ -71,6 +71,20 @@ const FLAGS: Record<string, React.ReactNode> = {
       <polygon points={star(6, 6, 3.6)} fill="#FFFFFF" />
     </>
   ),
+  GA: (
+    <>
+      <rect width="30" height="6.67" fill="#009E60" />
+      <rect y="6.67" width="30" height="6.67" fill="#FCD116" />
+      <rect y="13.33" width="30" height="6.67" fill="#3A75C4" />
+    </>
+  ),
+  CG: (
+    <>
+      <rect width="30" height="20" fill="#FBDE4A" />
+      <polygon points="0,0 20,0 0,20" fill="#009543" />
+      <polygon points="30,0 30,20 10,20" fill="#DC241F" />
+    </>
+  ),
   CD: (
     <>
       <rect width="30" height="20" fill="#007FFF" />

@@ -13,6 +13,8 @@ export const NETWORKS_BY_COUNTRY: Record<string, { dial: string; networks: strin
   NE: { dial: '227', networks: ['airtel_ne'] },
   CM: { dial: '237', networks: ['mtn_cm', 'orange_cm'] },
   GN: { dial: '224', networks: ['mtn_gn'] },
+  GA: { dial: '241', networks: ['airtel_ga', 'moov_ga'] },
+  CG: { dial: '242', networks: ['mtn_cg', 'airtel_cg'] },
   CD: { dial: '243', networks: ['vodacom_cd', 'orange_cd', 'airtel_cd'] },
 };
 
