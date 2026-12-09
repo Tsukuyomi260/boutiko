@@ -25,7 +25,7 @@ export const PAY_COUNTRIES: { code: string; name: string; dial: string; networks
   { code: "SN", name: "Sénégal", dial: "221", networks: [N("orange_sn", "Orange Money", "#FF7900"), N("wave_sn", "Wave", "#1DC8F2"), N("freemoney_sn", "Free Money", "#CD1E25"), N("wizall_sn", "Wizall Money", "#5B2D8E")] },
   { code: "TG", name: "Togo", dial: "228", networks: [N("togocel", "Mixx by Yas", "#FFD100"), N("moov_tg", "Moov Money", "#0A62B0")] },
   { code: "BF", name: "Burkina Faso", dial: "226", networks: [N("orange_bf", "Orange Money", "#FF7900"), N("moov_bf", "Moov Money", "#0A62B0")] },
-  { code: "ML", name: "Mali", dial: "223", networks: [N("orange_ml", "Orange Money", "#FF7900"), N("moov_ml", "Moov Money", "#0A62B0"), N("mobi_cash_ml", "Mobicash", "#E30613")] },
+  // Mali retiré (déc. 2026) : SasPay n'a plus de fournisseur pour ses réseaux.
   { code: "NE", name: "Niger", dial: "227", networks: [N("airtel_ne", "Airtel Money", "#E40000")] },
   { code: "CM", name: "Cameroun", dial: "237", networks: [N("mtn_cm", "MTN MoMo", "#FFCB05"), N("orange_cm", "Orange Money", "#FF7900")] },
   { code: "GN", name: "Guinée", dial: "224", networks: [N("mtn_gn", "MTN MoMo", "#FFCB05")] },

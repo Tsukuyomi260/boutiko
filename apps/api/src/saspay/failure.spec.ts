@@ -27,6 +27,21 @@ describe('toInternational', () => {
   it('upgrades an old 8-digit Benin number to 10 digits', () => {
     expect(toInternational('BJ', '97 50 50 50')).toBe('+2290197505050');
   });
+  it('drops the national leading 0 in DR Congo (9 local digits)', () => {
+    expect(toInternational('CD', '0812345678')).toBe('+243812345678');
+    expect(toInternational('CD', '+243 0812345678')).toBe('+243812345678');
+    expect(toInternational('CD', '081 234 5678')).toBe('+243812345678');
+    expect(toInternational('CD', '812345678')).toBe('+243812345678');
+    expect(toInternational('CD', '+243812345678')).toBe('+243812345678');
+  });
+  it('keeps the leading 0 where it belongs to the number', () => {
+    expect(toInternational('CI', '0707070707')).toBe('+2250707070707');
+  });
+  it('no longer accepts Mali (no SasPay route)', async () => {
+    const { isKnownNetwork } = await import('./networks.js');
+    expect(isKnownNetwork('ML', 'moov_ml')).toBe(false);
+    expect(isKnownNetwork('BF', 'moov_bf')).toBe(true);
+  });
   it('rejects garbage', () => {
     expect(toInternational('BJ', '12')).toBeNull();
   });

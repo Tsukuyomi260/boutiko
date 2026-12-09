@@ -9,7 +9,7 @@ export const NETWORKS_BY_COUNTRY: Record<string, { dial: string; networks: strin
   SN: { dial: '221', networks: ['orange_sn', 'wave_sn', 'freemoney_sn', 'wizall_sn'] },
   TG: { dial: '228', networks: ['togocel', 'moov_tg'] },
   BF: { dial: '226', networks: ['orange_bf', 'moov_bf'] },
-  ML: { dial: '223', networks: ['orange_ml', 'moov_ml', 'mobi_cash_ml'] },
+  // Mali retiré (déc. 2026) : SasPay répond « no_route_available » pour tous ses réseaux.
   NE: { dial: '227', networks: ['airtel_ne'] },
   CM: { dial: '237', networks: ['mtn_cm', 'orange_cm'] },
   GN: { dial: '224', networks: ['mtn_gn'] },
@@ -27,6 +27,9 @@ export function isKnownNetwork(country: string, network: string): boolean {
   return NETWORKS_BY_COUNTRY[country]?.networks.includes(network) ?? false;
 }
 
+/** Pays dont le 0 initial se retire en international, avec le nombre de chiffres locaux attendus. */
+const TRUNK_ZERO: Record<string, number> = { CD: 9 };
+
 /** Numéro au format international « +229… ». Un numéro local garde son 0 initial (Bénin : 01…). */
 export function toInternational(country: string, raw: string): string | null {
   const dial = NETWORKS_BY_COUNTRY[country]?.dial;
@@ -36,6 +39,10 @@ export function toInternational(country: string, raw: string): string | null {
   if (digits.startsWith('+')) digits = digits.slice(1);
   else if (digits.startsWith('00')) digits = digits.slice(2);
   else if (dial && !digits.startsWith(dial)) digits = dial + digits;
+  // Pays où le 0 initial n'est qu'un préfixe d'appel national (RDC : 0 81… → +243 81…).
+  if (TRUNK_ZERO[country] && digits.startsWith(`${dial}0`) && digits.length === dial!.length + 1 + TRUNK_ZERO[country]) {
+    digits = dial + digits.slice(dial!.length + 1);
+  }
   if (!/^\d{8,15}$/.test(digits)) return null;
   return `+${digits}`;
 }
