@@ -7,6 +7,7 @@ export const FAILURE_LABELS: Record<string, string> = {
   invalid_number: "Numéro ou carte invalide",
   limit_exceeded: "Plafond dépassé",
   technical: "Erreur technique",
+  otp_required: "Code Orange Money requis",
   unknown: "Motif inconnu",
 };
 

@@ -63,7 +63,7 @@ async function Checkout({ params }: { params: PageProps<"/boutique/[store]/payer
 
       <p className="flex items-center justify-center gap-1.5 text-center text-xs text-ink-muted">
         <ShieldCheck aria-hidden className="size-3.5" strokeWidth={2.2} />
-        Vendu par {front.store.name} · Paiement traité par SasPay
+        Vendu par {front.store.name} · Paiement sécurisé Mobile Money
       </p>
     </div>
   );

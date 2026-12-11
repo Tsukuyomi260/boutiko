@@ -131,7 +131,7 @@ async function Order({ params }: { params: PageProps<"/dashboard/commandes/[numb
                             ) : null}
                           </div>
                         ) : null}
-                        {p.reference ? <span className="truncate font-mono text-[11px] text-ink-muted">Réf. SasPay {p.reference}</span> : null}
+                        {p.reference ? <span className="truncate font-mono text-[11px] text-ink-muted">Réf. {p.provider} {p.reference}</span> : null}
                       </div>
                     </li>
                   );

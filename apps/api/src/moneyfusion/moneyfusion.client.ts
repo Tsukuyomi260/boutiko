@@ -11,8 +11,10 @@ import type { Env } from '../config/env.js';
  */
 
 const STATUS_URL = 'https://pay.moneyfusion.net/paiementNotif';
+/** Création d'un paiement : au-delà, Money Fusion est considéré indisponible. */
+const CREATE_TIMEOUT_MS = 12_000;
 
-/** NOT_PAID : « no paid » (rien de payé pour l'instant), à ne déclarer échoué qu'après un délai. */
+/** NOT_PAID : « no paid » (rien de payé pour l'instant). Expiration : voir payments/routing.ts. */
 export type MoneyFusionStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'NOT_PAID';
 
 export class MoneyFusionError extends Error {
@@ -95,7 +97,8 @@ export class MoneyFusionClient {
       return_url: p.returnUrl,
       webhook_url: p.webhookUrl,
     };
-    const data = await this.call('POST', this.apiUrl, body, true);
+    // Délai court : en cas de panne, SasPay prend le relais sans faire attendre l'acheteur.
+    const data = await this.call('POST', this.apiUrl, body, true, CREATE_TIMEOUT_MS);
     const token = typeof data.token === 'string' ? data.token : '';
     const url = typeof data.url === 'string' ? data.url : '';
     if (data.statut !== true || !token || !url.startsWith('https://')) {
@@ -118,12 +121,18 @@ export class MoneyFusionClient {
     };
   }
 
-  private async call(method: 'GET' | 'POST', url: string, body?: unknown, viaProxy = false): Promise<Record<string, unknown>> {
+  private async call(
+    method: 'GET' | 'POST',
+    url: string,
+    body?: unknown,
+    viaProxy = false,
+    timeoutMs = 25_000,
+  ): Promise<Record<string, unknown>> {
     const init = {
       method,
       headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(timeoutMs),
     };
     let res: { ok: boolean; status: number; text(): Promise<string> };
     try {

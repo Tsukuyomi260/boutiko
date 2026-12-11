@@ -32,7 +32,7 @@ export function PayoutActions({ id, status }: { id: string; status: string }) {
           autoFocus
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={mode === "paid" ? "Référence de l'envoi (SasPay, opérateur…)" : "Motif du refus (envoyé au vendeur)"}
+          placeholder={mode === "paid" ? "Référence de l'envoi (Money Fusion, SasPay…)" : "Motif du refus (envoyé au vendeur)"}
           aria-label={mode === "paid" ? "Référence de l'envoi" : "Motif du refus"}
         />
         <div className="flex gap-2">

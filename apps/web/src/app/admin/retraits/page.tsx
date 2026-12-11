@@ -113,7 +113,7 @@ async function List({ searchParams }: PageProps<"/admin/retraits">) {
         </ul>
       )}
       <p className="text-xs text-ink-muted">
-        Envoi : faites le transfert depuis le tableau de bord SasPay (ou l&apos;opérateur), puis « Marquer envoyé » avec la référence. Le vendeur est prévenu sur Telegram.
+        Envoi : faites le transfert depuis Money Fusion (ou SasPay pour les anciennes ventes), puis « Marquer envoyé » avec la référence. Le vendeur est prévenu sur Telegram.
       </p>
     </>
   );

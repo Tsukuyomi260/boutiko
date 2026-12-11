@@ -9,7 +9,7 @@ import { Field, Input } from "@/components/ui/field";
 import type { BuyButtonStyle } from "@/lib/buy-button";
 import { cn } from "@/lib/cn";
 import { formatMoney, minorUnit } from "@/lib/format";
-import { CARD, PAY_COUNTRIES, payCountry, PREPAY_OTP, type PayNetwork } from "@/lib/payment-networks";
+import { CARD, CARD_ENABLED, PAY_COUNTRIES, payCountry, PREPAY_OTP, type PayNetwork } from "@/lib/payment-networks";
 import { CountryPicker } from "./country-picker";
 import { Flag } from "./flag";
 import { trackPixel } from "./meta-pixel";
@@ -63,6 +63,8 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product, ani
   const [network, setNetwork] = useState<string>("");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
+  // Code Orange Money : seulement si SasPay a dû prendre le relais et l'a exigé (motif « otp_required »).
+  const [needOtp, setNeedOtp] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [banner, setBanner] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -138,7 +140,7 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product, ani
     if (!free) {
       if (!network) e.network = "Choisissez votre moyen de paiement.";
       if (phone.replace(/\D/g, "").length < 8) e.phone = "Numéro de téléphone incomplet.";
-      if (PREPAY_OTP.has(network) && !/^\d{4,8}$/.test(otp)) e.otp = "Saisissez le code de paiement Orange Money.";
+      if (needOtp && PREPAY_OTP.has(network) && !/^\d{4,8}$/.test(otp)) e.otp = "Saisissez le code de paiement Orange Money.";
     }
     return e;
   }
@@ -180,7 +182,7 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product, ani
       phone,
       country,
       network: free ? "" : network,
-      otp: otp || undefined,
+      otp: needOtp && otp ? otp : undefined,
       promoCode: promo?.code,
       initiateEventId,
     });
@@ -196,6 +198,7 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product, ani
       return;
     }
     if (res.status === "failed") {
+      if (res.failure?.code === "otp_required") setNeedOtp(true);
       setFailure(res.failure);
       setStep("failed");
       return;
@@ -329,14 +332,15 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product, ani
             value={country}
             onChange={(code) => {
               setCountry(code);
-              if (network !== CARD.code) setNetwork("");
+              setNetwork("");
             }}
           />
 
           <div className="flex flex-col gap-2" role="radiogroup" aria-label="Moyen de paiement">
             <span className="text-sm font-medium">Moyen de paiement</span>
             <div className="grid grid-cols-2 gap-2">
-              {[...c.networks, CARD].map((n) => {
+              {/* Carte bancaire masquée : aucun prestataire ne l'encaisse pour l'instant (voir CARD_ENABLED). */}
+              {(CARD_ENABLED ? [...c.networks, CARD] : c.networks).map((n) => {
                 const active = network === n.code;
                 return (
                   <button
@@ -385,10 +389,10 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product, ani
             value={phone}
             onChange={(e) => setPhone(e.target.value.replace(/[^\d\s]/g, ""))}
             error={errors.phone}
-            hint={isCard ? "Vous serez redirigé vers une page de paiement sécurisée." : "Vous recevrez une demande de validation sur ce numéro."}
+            hint={isCard ? "Vous serez redirigé vers une page de paiement sécurisée." : "Vous confirmerez le paiement à l'étape suivante."}
           />
 
-          {PREPAY_OTP.has(network) ? (
+          {needOtp && PREPAY_OTP.has(network) ? (
             <div className="flex flex-col gap-1.5 rounded-card bg-subtle p-3">
               <span className="text-sm font-semibold">Code de paiement Orange Money</span>
               <span className="text-[13px] leading-snug text-ink-muted">

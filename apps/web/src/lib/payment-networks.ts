@@ -36,6 +36,8 @@ export const PAY_COUNTRIES: { code: string; name: string; dial: string; networks
 ];
 
 export const CARD: PayNetwork = { code: "card", label: "Carte bancaire", color: "#171717", brand: "card" };
+/** Carte bancaire proposée à l'acheteur. Désactivée : ni SasPay ni Money Fusion ne l'encaissent pour l'instant. */
+export const CARD_ENABLED = false;
 
 /** Orange Money (Côte d'Ivoire, Burkina) : code de paiement à générer AVANT de payer. */
 export const PREPAY_OTP = new Set(["orange_ci", "orange_bf"]);

@@ -28,7 +28,7 @@ import { StoreAvatar } from "@/components/store/store-avatar";
 import { cn } from "@/lib/cn";
 import { minorUnit } from "@/lib/format";
 import { productUrl } from "@/lib/links";
-import { findNetwork } from "@/lib/payment-networks";
+import { CARD_ENABLED, findNetwork } from "@/lib/payment-networks";
 import { formatBytes, isEmptyRichText, PRODUCT_TYPES, type ProductType } from "@/lib/products";
 import { getStorefront, getStoreProduct, type ProductOutline, type PublicProduct } from "@/lib/storefront";
 import { storeBasePath } from "@/lib/storefront-path";
@@ -238,9 +238,13 @@ function Trust({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
 
 /** Logos des moyens de paiement acceptés. */
 function PaymentLogos() {
-  const shown = ["mtn_bj", "moov_bj", "orange_ci", "airtel_ne", "card"].map(findNetwork).filter((n) => n !== null);
+  const codes = ["mtn_bj", "moov_bj", "orange_ci", "airtel_ne", "wave_ci", ...(CARD_ENABLED ? ["card"] : [])];
+  const shown = codes.map(findNetwork).filter((n) => n !== null);
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2 border-t border-line pt-3" aria-label="Mobile Money et carte bancaire">
+    <div
+      className="flex flex-wrap items-center justify-center gap-2 border-t border-line pt-3"
+      aria-label={CARD_ENABLED ? "Mobile Money et carte bancaire" : "Mobile Money"}
+    >
       {shown.map((n) => (
         <NetworkLogo key={n.code} network={n} size={22} />
       ))}

@@ -10,6 +10,7 @@ export const FAILURE_REASONS = {
   invalid_number: 'Numéro ou carte invalide',
   limit_exceeded: 'Plafond dépassé',
   technical: 'Erreur technique',
+  otp_required: 'Code Orange Money requis',
   unknown: 'Motif inconnu',
 } as const;
 export type FailureReason = keyof typeof FAILURE_REASONS;
@@ -23,6 +24,8 @@ export const FAILURE_ADVICE: Record<FailureReason, string> = {
   invalid_number: 'Le numéro ou la carte semble incorrect. Vérifiez-le puis réessayez.',
   limit_exceeded: 'Vous avez atteint votre plafond de paiement. Essayez un autre moyen de paiement.',
   technical: "Un souci technique est survenu chez l'opérateur. Réessayez dans un instant.",
+  otp_required:
+    'Pour ce paiement, Orange Money demande un code temporaire : générez-le depuis le menu Orange Money de votre téléphone (paiement marchand), puis réessayez en le saisissant.',
   unknown: "Le paiement n'a pas abouti. Réessayez ou choisissez un autre moyen de paiement.",
 };
 

@@ -10,6 +10,7 @@ import { SaspayClient, SaspayError, type SaspayStatus } from '../saspay/saspay.c
 import { SupabaseService } from '../supabase/supabase.service.js';
 import { tg, TelegramService } from '../telegram/telegram.service.js';
 import { formatMoney, minorUnit } from './money.js';
+import { CircuitBreaker, moneyFusionOutcome, providerOrder, type Provider } from './routing.js';
 
 export type CheckoutInput = {
   storeSlug: string;
@@ -64,12 +65,20 @@ type PaymentRow = {
   created_at: string;
 };
 
-/** Refus SasPay qui basculent l'acheteur vers la page Money Fusion au lieu d'un échec. */
+/** Refus SasPay qui passent la main au prestataire suivant au lieu d'un échec. */
 const FALLBACK_CODES = new Set(['no_route_available', 'card_payments_disabled', 'invalid_method', 'unreachable']);
-/** Devises acceptées par Money Fusion (montant en F CFA). */
-const MONEYFUSION_CURRENCIES = new Set(['XOF', 'XAF']);
-/** « no paid » chez Money Fusion : l'acheteur a ce délai pour payer avant l'échec. */
-const MONEYFUSION_UNPAID_AFTER_MS = 20 * 60_000;
+
+/** Tout ce qu'il faut pour lancer le paiement chez un prestataire. */
+type PayContext = {
+  paymentId: string;
+  order: { id: string; number: number; access_token: string };
+  store: { id: string; slug: string; name: string };
+  product: { name: string };
+  input: { name: string; email: string; country: string; network: string; otp: string };
+  phone: string;
+  currency: string;
+  majorAmount: number;
+};
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const SLUG_RE = /^[a-z0-9-]{1,64}$/;
@@ -80,7 +89,10 @@ export class PaymentsService {
   private readonly log = new Logger('Payments');
   private readonly rootDomain: string;
   private readonly publicApiUrl: string;
-  private readonly moneyFusionNetworks: Set<string>;
+  /** Prestataire essayé en premier (PAYMENT_PRIMARY). */
+  private readonly primary: Provider;
+  /** Money Fusion en panne : les paiements partent directement chez SasPay quelques minutes. */
+  private readonly moneyFusionBreaker = new CircuitBreaker();
 
   constructor(
     private readonly supabase: SupabaseService,
@@ -93,12 +105,18 @@ export class PaymentsService {
   ) {
     this.rootDomain = config.get('ROOT_DOMAIN', { infer: true });
     this.publicApiUrl = config.get('PUBLIC_API_URL', { infer: true });
-    this.moneyFusionNetworks = new Set(config.get('MONEYFUSION_NETWORKS', { infer: true }));
+    this.primary = config.get('PAYMENT_PRIMARY', { infer: true });
   }
 
-  /** Réseau encaissé directement par Money Fusion (SasPay n'y a pas de route). */
-  private viaMoneyFusion(network: string, currency: string): boolean {
-    return this.moneyFusion.configured && this.moneyFusionNetworks.has(network) && MONEYFUSION_CURRENCIES.has(currency);
+  /** Prestataires à essayer, dans l'ordre, pour ce réseau et cette devise. */
+  private providersFor(network: string, currency: string): Provider[] {
+    return providerOrder({
+      network,
+      currency,
+      primary: this.primary,
+      moneyFusionUsable: this.moneyFusion.configured && !this.moneyFusionBreaker.isOpen(),
+      saspayConfigured: this.saspay.configured,
+    });
   }
 
   private get db() {
@@ -154,11 +172,12 @@ export class PaymentsService {
 
     const isCard = input.network === CARD_NETWORK;
     const phone = toInternational(input.country, input.phone) ?? (amount === 0 ? null : undefined);
+    // Le code Orange Money n'est demandé que si SasPay doit encaisser (Money Fusion n'en a pas besoin).
+    const providers = amount > 0 ? this.providersFor(input.network, currency) : [];
     if (amount > 0) {
       if (!isKnownNetwork(input.country, input.network)) throw new BadRequestException('Choisissez votre moyen de paiement.');
       if (!phone) throw new BadRequestException('Numéro de téléphone invalide.');
-      if (PREPAY_OTP_NETWORKS.has(input.network) && !/^\d{4,8}$/.test(input.otp))
-        throw new BadRequestException("Saisissez le code de paiement généré avec Orange Money.");
+      if (!providers.length) throw new ServiceUnavailableException('Ce moyen de paiement est momentanément indisponible. Choisissez-en un autre.');
     }
 
     // Client (un par e-mail et par boutique).
@@ -212,13 +231,12 @@ export class PaymentsService {
       return { orderId: order.id, token: order.access_token, status: 'paid', redirectUrl: null, failure: null };
     }
 
-    const direct = this.viaMoneyFusion(input.network, currency);
     const { data: payment, error: payError } = await this.db
       .from('payments')
       .insert({
         order_id: order.id,
         store_id: store.id,
-        provider: direct ? 'moneyfusion' : 'saspay',
+        provider: providers[0],
         method: isCard ? 'card' : 'mobile_money',
         operator: input.network.split('_')[0],
         network: input.network,
@@ -229,113 +247,129 @@ export class PaymentsService {
       .single();
     if (payError || !payment) throw this.fail('Création du paiement impossible', payError);
 
-    const toMoneyFusion = () =>
-      this.startMoneyFusion({
-        paymentId: payment.id,
-        order,
-        storeSlug: store.slug,
-        label: product.name,
-        name: input.name,
-        phone: toLocal(input.country, phone ?? input.phone),
-        amount: Math.round(majorAmount),
-      });
-    if (direct) return toMoneyFusion();
-
-    const [firstName, ...rest] = input.name.split(' ');
-    try {
-      const result = await this.saspay.softpay(
-        {
-          amount: majorAmount.toFixed(2),
-          currency,
-          country: input.country,
-          description: `${product.name} · ${store.name}`.slice(0, 120),
-          customer: { email: input.email, first_name: firstName, last_name: rest.join(' ') || firstName, phone: phone! },
-          network: input.network,
-          metadata: { order_id: order.id, payment_id: payment.id, store_id: store.id },
-          otp: input.otp || undefined,
-          return_url: this.thankYouUrl(store.slug, order),
-          // L'acheteur paie exactement le prix affiché ; les frais de l'agrégateur sont pris sur la commission Boutiko.
-          fee_charge_mode: 'DEDUCTED',
-        },
-        payment.id,
-      );
-
-      await this.db
-        .from('payments')
-        .update({ provider_reference: result.id, raw: { softpay: result } })
-        .eq('id', payment.id);
-
-      if (result.status === 'SUCCESS') await this.settle(payment.id, 'SUCCESS');
-      if (result.status === 'FAILED' || result.status === 'CANCELLED') await this.settle(payment.id, result.status);
-
-      const status = await this.orderStatus(order.id);
-      return {
-        orderId: order.id,
-        token: order.access_token,
-        status,
-        redirectUrl: result.checkoutUrl,
-        failure: status === 'failed' ? await this.failureOf(payment.id) : null,
-      };
-    } catch (e) {
-      if (!(e instanceof SaspayError)) throw e;
-      // SasPay ne peut pas encaisser ce réseau : l'acheteur paie sur la page Money Fusion.
-      if (e.code && FALLBACK_CODES.has(e.code) && this.moneyFusion.configured && MONEYFUSION_CURRENCIES.has(currency)) {
-        this.log.warn(`SasPay ${e.code} sur ${input.network} : bascule vers Money Fusion (commande ${order.number}).`);
-        await this.db.from('payments').update({ provider: 'moneyfusion', raw: { saspay_refusal: { code: e.code, message: e.message } } }).eq('id', payment.id);
-        return toMoneyFusion();
-      }
-      const code = refusalReason(e);
-      await this.markFailed(payment.id, code, `${e.code ?? 'error'}: ${e.message}`);
-      return { orderId: order.id, token: order.access_token, status: 'failed', redirectUrl: null, failure: describe(code) };
+    // Prestataire principal d'abord ; le suivant ne prend la main que si le précédent est indisponible.
+    const ctx: PayContext = { paymentId: payment.id, order, store, product, input, phone: phone!, currency, majorAmount };
+    for (let i = 0; i < providers.length; i++) {
+      const provider = providers[i];
+      if (i > 0) await this.db.from('payments').update({ provider }).eq('id', payment.id);
+      const hasNext = i < providers.length - 1;
+      const result = provider === 'moneyfusion' ? await this.tryMoneyFusion(ctx) : await this.trySaspay(ctx, hasNext);
+      if (result) return result;
     }
+
+    // Aucun prestataire n'a pu prendre le paiement.
+    await this.markFailed(payment.id, 'technical', 'Aucun prestataire disponible');
+    return { orderId: order.id, token: order.access_token, status: 'failed', redirectUrl: null, failure: describe('technical') };
   }
 
-  /** Paiement sur la page hébergée Money Fusion : l'acheteur y est redirigé puis revient sur « merci ». */
-  private async startMoneyFusion(p: {
-    paymentId: string;
-    order: { id: string; number: number; access_token: string };
-    storeSlug: string;
-    label: string;
-    name: string;
-    phone: string;
-    amount: number;
-  }): Promise<CheckoutStart> {
+  /**
+   * Money Fusion : page de paiement hébergée, l'acheteur y est redirigé puis revient sur « merci ».
+   * null : Money Fusion est indisponible (panne, proxy, IP refusée…) et le prestataire suivant doit prendre le relais.
+   */
+  private async tryMoneyFusion(c: PayContext): Promise<CheckoutStart | null> {
     try {
       const { token, url } = await this.moneyFusion.createPayment({
-        amount: p.amount,
-        label: p.label,
-        phone: p.phone,
-        name: p.name,
-        orderId: p.order.id,
-        paymentId: p.paymentId,
-        returnUrl: this.thankYouUrl(p.storeSlug, p.order),
+        amount: Math.round(c.majorAmount),
+        label: c.product.name,
+        phone: toLocal(c.input.country, c.phone),
+        name: c.input.name,
+        orderId: c.order.id,
+        paymentId: c.paymentId,
+        returnUrl: this.thankYouUrl(c.store.slug, c.order),
         webhookUrl: `${this.publicApiUrl}/webhooks/moneyfusion`,
       });
-      await this.db.from('payments').update({ provider: 'moneyfusion', provider_reference: token }).eq('id', p.paymentId);
-      return { orderId: p.order.id, token: p.order.access_token, status: 'pending', redirectUrl: url, failure: null };
+      if (this.moneyFusionBreaker.recordSuccess() === 'recovered') {
+        void this.telegram.notifyAdmin('✅ <b>Money Fusion rétabli</b> · les paiements repassent par Money Fusion.');
+      }
+      await this.db.from('payments').update({ provider: 'moneyfusion', provider_reference: token }).eq('id', c.paymentId);
+      return { orderId: c.order.id, token: c.order.access_token, status: 'pending', redirectUrl: url, failure: null };
     } catch (e) {
       if (!(e instanceof MoneyFusionError)) throw e;
-      this.log.warn(`Money Fusion refuse la commande ${p.order.number} : ${e.message.slice(0, 200)}`);
-      await this.markFailed(p.paymentId, 'technical', `moneyfusion: ${e.message}`.slice(0, 500));
-      return { orderId: p.order.id, token: p.order.access_token, status: 'failed', redirectUrl: null, failure: describe('technical') };
+      this.log.warn(`Money Fusion indisponible pour la commande ${c.order.number} : ${e.message.slice(0, 200)}`);
+      await this.db.from('payments').update({ raw: { moneyfusion_error: e.message.slice(0, 300) } }).eq('id', c.paymentId);
+      if (this.moneyFusionBreaker.recordFailure() === 'opened') {
+        void this.telegram.notifyAdmin(
+          `⚠️ <b>Money Fusion indisponible</b> · les paiements passent par SasPay pendant 5 min.\n${tg(e.message.slice(0, 200))}`,
+        );
+      }
+      return null;
     }
   }
 
   /**
-   * Statut à jour chez le prestataire du paiement. Money Fusion : « no paid » ne devient
-   * un échec qu'après le délai laissé à l'acheteur ; les frais sont notés au succès.
+   * SasPay : demande de validation envoyée sur le téléphone de l'acheteur (ou page carte).
+   * null : SasPay ne peut pas encaisser ce réseau et `hasNext` permet de passer la main.
    */
-  private async providerStatus(payment: Pick<PaymentRow, 'id' | 'provider' | 'provider_reference' | 'created_at'>): Promise<SaspayStatus> {
-    const ref = String(payment.provider_reference);
-    if (payment.provider !== 'moneyfusion') return this.saspay.verify(ref);
-    const d = await this.moneyFusion.detail(ref);
-    if (d.status === 'SUCCESS') {
-      if (d.fee != null) await this.recordProviderFee(payment.id, d.fee);
-      return 'SUCCESS';
+  private async trySaspay(c: PayContext, hasNext: boolean): Promise<CheckoutStart | null> {
+    // Orange Money Côte d'Ivoire / Burkina : SasPay exige un code généré par l'acheteur.
+    if (PREPAY_OTP_NETWORKS.has(c.input.network) && !/^\d{4,8}$/.test(c.input.otp)) {
+      if (hasNext) return null;
+      await this.markFailed(c.paymentId, 'otp_required', 'Code Orange Money manquant (paiement par SasPay)');
+      return { orderId: c.order.id, token: c.order.access_token, status: 'failed', redirectUrl: null, failure: describe('otp_required') };
     }
-    if (d.status === 'FAILED') return 'FAILED';
-    if (d.status === 'NOT_PAID' && Date.now() - Date.parse(payment.created_at) > MONEYFUSION_UNPAID_AFTER_MS) return 'FAILED';
-    return 'PENDING';
+
+    const [firstName, ...rest] = c.input.name.split(' ');
+    try {
+      const result = await this.saspay.softpay(
+        {
+          amount: c.majorAmount.toFixed(2),
+          currency: c.currency,
+          country: c.input.country,
+          description: `${c.product.name} · ${c.store.name}`.slice(0, 120),
+          customer: { email: c.input.email, first_name: firstName, last_name: rest.join(' ') || firstName, phone: c.phone },
+          network: c.input.network,
+          metadata: { order_id: c.order.id, payment_id: c.paymentId, store_id: c.store.id },
+          otp: c.input.otp || undefined,
+          return_url: this.thankYouUrl(c.store.slug, c.order),
+          // L'acheteur paie exactement le prix affiché ; les frais de l'agrégateur sont pris sur la commission Boutiko.
+          fee_charge_mode: 'DEDUCTED',
+        },
+        c.paymentId,
+      );
+
+      await this.db
+        .from('payments')
+        .update({ provider: 'saspay', provider_reference: result.id, raw: { softpay: result } })
+        .eq('id', c.paymentId);
+
+      if (result.status === 'SUCCESS') await this.settle(c.paymentId, 'SUCCESS');
+      if (result.status === 'FAILED' || result.status === 'CANCELLED') await this.settle(c.paymentId, result.status);
+
+      const status = await this.orderStatus(c.order.id);
+      return {
+        orderId: c.order.id,
+        token: c.order.access_token,
+        status,
+        redirectUrl: result.checkoutUrl,
+        failure: status === 'failed' ? await this.failureOf(c.paymentId) : null,
+      };
+    } catch (e) {
+      if (!(e instanceof SaspayError)) throw e;
+      // SasPay ne peut pas encaisser ce réseau : le prestataire suivant prend la main.
+      if (hasNext && e.code && FALLBACK_CODES.has(e.code)) {
+        this.log.warn(`SasPay ${e.code} sur ${c.input.network} : bascule (commande ${c.order.number}).`);
+        await this.db.from('payments').update({ raw: { saspay_refusal: { code: e.code, message: e.message } } }).eq('id', c.paymentId);
+        return null;
+      }
+      const code = refusalReason(e);
+      await this.markFailed(c.paymentId, code, `${e.code ?? 'error'}: ${e.message}`);
+      return { orderId: c.order.id, token: c.order.access_token, status: 'failed', redirectUrl: null, failure: describe(code) };
+    }
+  }
+
+  /**
+   * Statut à jour chez le prestataire du paiement. Money Fusion : un paiement jamais conclu
+   * expire (motif « pas de validation à temps ») ; les frais sont notés au succès.
+   */
+  private async providerStatus(
+    payment: Pick<PaymentRow, 'id' | 'provider' | 'provider_reference' | 'created_at'>,
+  ): Promise<{ status: SaspayStatus; reason?: FailureReason }> {
+    const ref = String(payment.provider_reference);
+    if (payment.provider !== 'moneyfusion') return { status: await this.saspay.verify(ref) };
+    const d = await this.moneyFusion.detail(ref);
+    const outcome = moneyFusionOutcome(d.status, payment.created_at, Date.now());
+    if (outcome.status === 'SUCCESS' && d.fee != null) await this.recordProviderFee(payment.id, d.fee);
+    return outcome;
   }
 
   /**
@@ -348,8 +382,8 @@ export class PaymentsService {
     if (payment.status === 'succeeded') return 'settled';
     await this.db.from('payments').update({ last_checked_at: new Date().toISOString() }).eq('id', payment.id);
     const s = await this.providerStatus(payment);
-    if (s === 'PENDING') return 'pending';
-    await this.settle(payment.id, s);
+    if (s.status === 'PENDING') return 'pending';
+    await this.settle(payment.id, s.status, s.reason);
     return 'settled';
   }
 
@@ -406,7 +440,7 @@ export class PaymentsService {
         await this.db.from('payments').update({ last_checked_at: new Date().toISOString() }).eq('id', payment.id);
         try {
           const s = await this.providerStatus(payment);
-          if (s !== 'PENDING') await this.settle(payment.id, s);
+          if (s.status !== 'PENDING') await this.settle(payment.id, s.status, s.reason);
         } catch (e) {
           this.log.warn(`Vérification ${payment.id} impossible : ${(e as Error).message}`);
         }
@@ -519,8 +553,8 @@ export class PaymentsService {
       try {
         await this.db.from('payments').update({ last_checked_at: new Date().toISOString() }).eq('id', p.id);
         const s = await this.providerStatus(p as Pick<PaymentRow, 'id' | 'provider' | 'provider_reference' | 'created_at'>);
-        if (s !== 'PENDING') {
-          await this.settle(p.id, s);
+        if (s.status !== 'PENDING') {
+          await this.settle(p.id, s.status, s.reason);
           settled++;
         }
       } catch (e) {
@@ -532,8 +566,11 @@ export class PaymentsService {
 
   /* ─── 3. Règlement (webhook ou vérification) ──────────────────────────── */
 
-  /** Statut final d'un paiement. Idempotent : peut être appelé plusieurs fois sans effet de bord. */
-  async settle(paymentId: string, status: SaspayStatus): Promise<void> {
+  /**
+   * Statut final d'un paiement. Idempotent : peut être appelé plusieurs fois sans effet de bord.
+   * `reason` : motif d'échec déjà connu (sinon il est demandé à SasPay).
+   */
+  async settle(paymentId: string, status: SaspayStatus, reason?: FailureReason): Promise<void> {
     if (status === 'PENDING') return;
     const { data: payment } = await this.db.from('payments').select('*').eq('id', paymentId).maybeSingle();
     if (!payment) return;
@@ -553,19 +590,25 @@ export class PaymentsService {
       return;
     }
 
+    // Motif déjà connu (ex. paiement Money Fusion expiré).
+    if (reason) {
+      await this.markFailed(paymentId, reason, null);
+      return;
+    }
+
     // Échec ou annulation : on cherche le motif chez SasPay.
     let message: string | null = null;
-    let reason: FailureReason = status === 'CANCELLED' ? 'cancelled' : 'unknown';
+    let found: FailureReason = status === 'CANCELLED' ? 'cancelled' : 'unknown';
     if (payment.provider_reference && payment.provider === 'saspay') {
       try {
         const detail = await this.saspay.transaction(payment.provider_reference);
         message = detail.errorMessage;
-        if (status !== 'CANCELLED') reason = classifyFailure(`${detail.errorCode ?? ''} ${detail.errorMessage ?? ''}`);
+        if (status !== 'CANCELLED') found = classifyFailure(`${detail.errorCode ?? ''} ${detail.errorMessage ?? ''}`);
       } catch {
         // Motif inconnu : on garde « unknown ».
       }
     }
-    await this.markFailed(paymentId, reason, message);
+    await this.markFailed(paymentId, found, message);
   }
 
   private async markFailed(paymentId: string, reason: FailureReason, message: string | null) {

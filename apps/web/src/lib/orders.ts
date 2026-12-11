@@ -135,16 +135,20 @@ export type OrderDetail = {
     failureCode: string | null;
     failureReason: string | null;
     reference: string | null;
+    /** Prestataire qui a traité le paiement (« Money Fusion », « SasPay »). */
+    provider: string;
     createdAt: string;
   }[];
 };
+
+const PROVIDER_NAMES: Record<string, string> = { moneyfusion: "Money Fusion", saspay: "SasPay" };
 
 export async function getOrder(store: MyStore, number: number): Promise<OrderDetail | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("orders")
     .select(
-      "id, number, status, created_at, paid_at, currency, subtotal_amount, discount_amount, total_amount, fee_amount, net_amount, country, customers(full_name, email, phone, country), order_items(product_id, product_name, unit_amount, quantity), payments(id, status, network, method, amount, failure_code, failure_reason, provider_reference, created_at)",
+      "id, number, status, created_at, paid_at, currency, subtotal_amount, discount_amount, total_amount, fee_amount, net_amount, country, customers(full_name, email, phone, country), order_items(product_id, product_name, unit_amount, quantity), payments(id, status, network, method, amount, failure_code, failure_reason, provider, provider_reference, created_at)",
     )
     .eq("store_id", store.id)
     .eq("number", number)
@@ -173,6 +177,7 @@ export async function getOrder(store: MyStore, number: number): Promise<OrderDet
       amount: number;
       failure_code: string | null;
       failure_reason: string | null;
+      provider: string;
       provider_reference: string | null;
       created_at: string;
     }[];
@@ -208,6 +213,7 @@ export async function getOrder(store: MyStore, number: number): Promise<OrderDet
         failureCode: p.failure_code,
         failureReason: p.failure_reason,
         reference: p.provider_reference,
+        provider: PROVIDER_NAMES[p.provider] ?? p.provider,
         createdAt: p.created_at,
       })),
   };

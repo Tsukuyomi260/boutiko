@@ -55,7 +55,7 @@ async function Content() {
         <StatCard label="Volume · 30 jours" value={formatMoneyShort(o.gmv_30, cur)} icon={<Banknote />} />
         <StatCard label="Nombre de ventes" value={formatNumber(o.sales)} icon={<ShoppingBag />} />
         <StatCard label="Commissions brutes" value={formatMoneyShort(o.commission, cur)} icon={<Percent />} />
-        <StatCard label="Frais SasPay" value={formatMoneyShort(o.provider_fees, cur)} icon={<Landmark />} />
+        <StatCard label="Frais des prestataires" value={formatMoneyShort(o.provider_fees, cur)} icon={<Landmark />} />
         <StatCard label="Gain net Boutiko" value={formatMoneyShort(net, cur)} icon={<Wallet />} />
         <StatCard label="Boutiques (actives 30 j)" value={`${formatNumber(o.stores)} (${formatNumber(o.stores_active)})`} icon={<Store />} />
       </div>

@@ -5,6 +5,7 @@ import { Lock } from "lucide-react";
 import { MetaPixel } from "@/components/storefront/meta-pixel";
 import { VerifiedBadge } from "@/components/storefront/verified-badge";
 import { StoreAvatar } from "@/components/store/store-avatar";
+import { CARD_ENABLED } from "@/lib/payment-networks";
 import { getStorefront } from "@/lib/storefront";
 import { storeBasePath } from "@/lib/storefront-path";
 
@@ -49,7 +50,7 @@ async function Shell({ params, children }: { params: LayoutProps<"/boutique/[sto
       <footer className="border-t border-line bg-[color-mix(in_srgb,var(--sf-bg)_94%,#000)]">
         <div className="mx-auto flex w-full max-w-[1080px] flex-col items-center gap-1.5 px-4 py-6 text-center text-xs text-ink-muted sm:flex-row sm:justify-between sm:px-6 sm:text-left">
           <span>
-            © {store.name} · Paiement par Mobile Money et carte bancaire
+            © {store.name} · Paiement par Mobile Money{CARD_ENABLED ? " et carte bancaire" : ""}
           </span>
           <a href="https://boutiko.org" className="font-semibold text-ink-soft hover:text-ink">
             Propulsé par Boutiko

@@ -33,8 +33,11 @@ export type Env = {
   PUBLIC_API_URL: string;
   /** Lien API Money Fusion (secret, propre au compte). Vide = Money Fusion désactivé. */
   MONEYFUSION_API_URL: string;
-  /** Réseaux encaissés directement par Money Fusion (codes séparés par des virgules). */
-  MONEYFUSION_NETWORKS: string[];
+  /**
+   * Prestataire essayé en premier : « moneyfusion » (défaut) ou « saspay ». L'autre prend
+   * le relais s'il est en panne. Changer cette variable sur Render suffit pour inverser.
+   */
+  PAYMENT_PRIMARY: 'moneyfusion' | 'saspay';
   /** Proxy à IP fixe pour Money Fusion (http://utilisateur:motdepasse@hote:port). Vide = appel direct. */
   MONEYFUSION_PROXY_URL: string;
 };
@@ -72,10 +75,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     TELEGRAM_ADMIN_CHAT_ID: str('TELEGRAM_ADMIN_CHAT_ID', ''),
     PUBLIC_API_URL: str('PUBLIC_API_URL', 'https://boutiko.onrender.com').replace(/\/+$/, ''),
     MONEYFUSION_API_URL: str('MONEYFUSION_API_URL', ''),
-    MONEYFUSION_NETWORKS: str('MONEYFUSION_NETWORKS', 'mtn_gn,orange_gn,orange_ml')
-      .split(',')
-      .map((n) => n.trim().toLowerCase())
-      .filter(Boolean),
+    PAYMENT_PRIMARY: str('PAYMENT_PRIMARY', 'moneyfusion').toLowerCase() === 'saspay' ? 'saspay' : 'moneyfusion',
     MONEYFUSION_PROXY_URL: str('MONEYFUSION_PROXY_URL', ''),
   };
 
