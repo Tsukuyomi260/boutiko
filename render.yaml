@@ -8,7 +8,9 @@ services:
     plan: starter # toujours allumé : indispensable pour recevoir les webhooks de paiement
     region: frankfurt # proche de Supabase (Paris) et de l'Afrique de l'Ouest
     rootDir: apps/api
-    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false --filter "@boutiko/api..." && pnpm run build
+    # « corepack pnpm » : pnpm à la version de package.json, sans « corepack enable »
+    # (Render refuse désormais d'écrire dans /usr/bin : EROFS).
+    buildCommand: corepack pnpm install --frozen-lockfile --prod=false --filter "@boutiko/api..." && corepack pnpm run build
     startCommand: node dist/main.js
     healthCheckPath: /
     autoDeploy: true
