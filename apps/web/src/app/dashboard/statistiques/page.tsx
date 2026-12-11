@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { BarChart3, Eye, Percent, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
+import { BarChart3, CalendarCheck, Eye, Percent, ShoppingBag, TrendingUp, Users, Wallet } from "lucide-react";
 import { LineChart } from "@/components/charts/line-chart";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { Flag } from "@/components/storefront/flag";
@@ -42,6 +42,9 @@ async function Stats({ searchParams }: PageProps<"/dashboard/statistiques">) {
   const avgPrev = s.salesPrev > 0 ? Math.round(s.revenuePrev / s.salesPrev) : 0;
   const viewsTotal = s.views.store + s.views.product + s.views.checkout;
   const successRate = pct(s.sales, s.launched);
+  // Aujourd'hui et hier (la série se termine toujours aujourd'hui).
+  const today = s.daily.at(-1) ?? { views: 0, sales: 0, revenue: 0 };
+  const yesterday = s.daily.at(-2);
 
   return (
     <>
@@ -68,11 +71,29 @@ async function Stats({ searchParams }: PageProps<"/dashboard/statistiques">) {
       </div>
 
       {/* Chiffres clés */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Visites aujourd'hui"
+          value={formatNumber(today.views)}
+          icon={<Users />}
+          action={yesterday ? <span className="text-xs text-ink-muted">hier {formatNumber(yesterday.views)}</span> : undefined}
+        />
+        <StatCard
+          label="Ventes aujourd'hui"
+          value={formatNumber(today.sales)}
+          icon={<CalendarCheck />}
+          action={
+            today.revenue > 0 ? (
+              <span className="text-xs font-semibold text-brand-2">{formatMoneyShort(today.revenue, cur)}</span>
+            ) : yesterday ? (
+              <span className="text-xs text-ink-muted">hier {formatNumber(yesterday.sales)}</span>
+            ) : undefined
+          }
+        />
         <StatCard label="Chiffre d'affaires" value={formatMoneyShort(s.revenue, cur)} trend={trend(s.revenue, s.revenuePrev)} icon={<Wallet />} />
         <StatCard label="Ventes" value={formatNumber(s.sales)} trend={trend(s.sales, s.salesPrev)} icon={<ShoppingBag />} />
         <StatCard label="Panier moyen" value={s.sales ? formatMoneyShort(avg, cur) : "—"} trend={avg ? trend(avg, avgPrev) : undefined} icon={<TrendingUp />} />
-        <StatCard label="Pages vues" value={formatNumber(viewsTotal)} trend={trend(viewsTotal, s.views.totalPrev)} icon={<Eye />} />
+        <StatCard label={`Visites · ${period.label}`} value={formatNumber(viewsTotal)} trend={trend(viewsTotal, s.views.totalPrev)} icon={<Eye />} />
         <StatCard
           label="Conversion (page de paiement → vente)"
           value={pct(s.sales, s.views.checkout) != null ? `${pct(s.sales, s.views.checkout)} %` : "—"}
@@ -204,6 +225,15 @@ function RevenueChart({ stats, days, tz, currency }: { stats: StoreStats; days: 
   }
   const fmt = new Intl.DateTimeFormat("fr-FR", { timeZone: tz, day: "numeric", month: "short" });
   const label = (d: string) => fmt.format(new Date(`${d}T12:00:00`)).replace(/ /g, " ");
+  const long = new Intl.DateTimeFormat("fr-FR", { timeZone: tz, weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  const longLabel = (d: string) => {
+    const s = long.format(new Date(`${d}T12:00:00`));
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  };
+  const details = points.map((p, i) => ({
+    title: step === 7 ? `Semaine du ${label(p.day)}` : i === points.length - 1 ? "Aujourd'hui" : longLabel(p.day),
+    lines: [`${formatMoneyShort(p.revenue, currency)} · ${p.sales} vente${p.sales > 1 ? "s" : ""}`],
+  }));
   const ticks = 6;
   const xLabels = Array.from({ length: Math.min(ticks, points.length) }, (_, i) =>
     label(points[Math.round((i * (points.length - 1)) / Math.max(1, Math.min(ticks, points.length) - 1))].day),
@@ -224,6 +254,7 @@ function RevenueChart({ stats, days, tz, currency }: { stats: StoreStats; days: 
       ariaLabel={`Chiffre d'affaires ${step === 7 ? "par semaine" : "par jour"}`}
       series={[{ label: "Chiffre d'affaires", colorClass: "text-brand", values: points.map((p) => p.revenue) }]}
       xLabels={xLabels}
+      details={details}
       highlight={
         peak && peak.revenue > 0
           ? {

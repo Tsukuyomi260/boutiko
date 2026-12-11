@@ -45,6 +45,8 @@ export type DashboardData = {
   week7Count: number;
   week7Trend: number | null;
   series30: number[];
+  /** Détail de chaque jour de la courbe (date, montant, ventes), pour l'explorer au doigt. */
+  details30: { title: string; lines: string[] }[];
   xLabels: string[];
   peak: { index: number; title: string; lines: string[] } | null;
   recentOrders: RecentOrder[];
@@ -106,6 +108,7 @@ export async function getDashboardData(store: MyStore): Promise<DashboardData> {
   const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
   const weekday = new Intl.DateTimeFormat("fr-FR", { timeZone: tz, weekday: "short" });
   const shortDate = new Intl.DateTimeFormat("fr-FR", { timeZone: tz, day: "numeric", month: "short" });
+  const longDate = new Intl.DateTimeFormat("fr-FR", { timeZone: tz, weekday: "short", day: "numeric", month: "short" });
 
   const [paidRes, recentRes, balanceRes, itemsRes, publishedRes, totalRes, summaryRes] = await Promise.all([
     supabase
@@ -252,6 +255,10 @@ export async function getDashboardData(store: MyStore): Promise<DashboardData> {
     week7Count,
     week7Trend: trend(week7Total, prev7Total),
     series30: last30.map((d) => d.amount),
+    details30: last30.map((d, i) => ({
+      title: i === last30.length - 1 ? "Aujourd'hui" : cap(longDate.format(d.date)),
+      lines: [`${formatMoneyShort(d.amount, store.currency)} · ${d.count} vente${d.count > 1 ? "s" : ""}`],
+    })),
     xLabels: [29, 23, 17, 11, 5, 0].map((ago) => shortDate.format(new Date(now - ago * DAY))),
     peak,
     recentOrders,

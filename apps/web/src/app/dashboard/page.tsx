@@ -140,13 +140,16 @@ async function DashboardContent() {
 
       {/* Ventes : courbe (ordinateur) + 7 derniers jours (partout) */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)] lg:gap-6">
-        <section aria-labelledby="sales-title" className="hidden flex-col gap-5 lg:flex">
+        <section
+          aria-labelledby="sales-title"
+          className="flex min-w-0 flex-col gap-4 rounded-card border border-line-strong p-4 lg:gap-5 lg:rounded-none lg:border-0 lg:p-0"
+        >
           <div className="flex flex-col gap-1">
-            <h2 id="sales-title" className="text-[17px] font-bold">
+            <h2 id="sales-title" className="text-base font-bold lg:text-[17px]">
               Vos ventes
             </h2>
             <p className="text-[13px] text-ink-muted">Sur les 30 derniers jours</p>
-            <strong className="mt-3 text-[40px] leading-none font-semibold tabular-nums tracking-[-0.03em]">
+            <strong className="mt-2 text-[28px] leading-none font-semibold tabular-nums tracking-[-0.03em] lg:mt-3 lg:text-[40px]">
               {formatMoney(d.revenue30, cur)}
             </strong>
             {d.revenueTrend != null ? (
@@ -167,6 +170,7 @@ async function DashboardContent() {
             series={[{ label: "Revenus", colorClass: "text-brand", values: d.series30 }]}
             xLabels={d.xLabels}
             highlight={d.peak ?? undefined}
+            details={d.details30}
           />
         </section>
 
