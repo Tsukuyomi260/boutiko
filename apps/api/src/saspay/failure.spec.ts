@@ -37,10 +37,19 @@ describe('toInternational', () => {
   it('keeps the leading 0 where it belongs to the number', () => {
     expect(toInternational('CI', '0707070707')).toBe('+2250707070707');
   });
-  it('no longer accepts Mali (no SasPay route)', async () => {
+  it('accepts Orange Mali and both Guinea networks (via Money Fusion), not Moov Mali', async () => {
     const { isKnownNetwork } = await import('./networks.js');
+    expect(isKnownNetwork('ML', 'orange_ml')).toBe(true);
     expect(isKnownNetwork('ML', 'moov_ml')).toBe(false);
+    expect(isKnownNetwork('GN', 'mtn_gn')).toBe(true);
+    expect(isKnownNetwork('GN', 'orange_gn')).toBe(true);
     expect(isKnownNetwork('BF', 'moov_bf')).toBe(true);
+  });
+  it('gives back the local number for Money Fusion', async () => {
+    const { toLocal } = await import('./networks.js');
+    expect(toLocal('GN', '+224664216439')).toBe('664216439');
+    expect(toLocal('ML', '+22376123456')).toBe('76123456');
+    expect(toLocal('GN', '664216439')).toBe('664216439');
   });
   it('accepts Gabon and Congo-Brazzaville networks', async () => {
     const { isKnownNetwork } = await import('./networks.js');

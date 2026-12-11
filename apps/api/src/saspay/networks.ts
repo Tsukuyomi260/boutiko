@@ -9,10 +9,11 @@ export const NETWORKS_BY_COUNTRY: Record<string, { dial: string; networks: strin
   SN: { dial: '221', networks: ['orange_sn', 'wave_sn', 'freemoney_sn', 'wizall_sn'] },
   TG: { dial: '228', networks: ['togocel', 'moov_tg'] },
   BF: { dial: '226', networks: ['orange_bf', 'moov_bf'] },
-  // Mali retiré (déc. 2026) : SasPay répond « no_route_available » pour tous ses réseaux.
+  // Mali : Orange seulement, encaissé par Money Fusion (SasPay n'a pas de route).
+  ML: { dial: '223', networks: ['orange_ml'] },
   NE: { dial: '227', networks: ['airtel_ne'] },
   CM: { dial: '237', networks: ['mtn_cm', 'orange_cm'] },
-  GN: { dial: '224', networks: ['mtn_gn'] },
+  GN: { dial: '224', networks: ['mtn_gn', 'orange_gn'] },
   GA: { dial: '241', networks: ['airtel_ga', 'moov_ga'] },
   CG: { dial: '242', networks: ['mtn_cg', 'airtel_cg'] },
   CD: { dial: '243', networks: ['vodacom_cd', 'orange_cd', 'airtel_cd'] },
@@ -47,4 +48,11 @@ export function toInternational(country: string, raw: string): string | null {
   }
   if (!/^\d{8,15}$/.test(digits)) return null;
   return `+${digits}`;
+}
+
+/** Numéro local (sans indicatif) à partir du format international : « +224664… » → « 664… ». */
+export function toLocal(country: string, international: string): string {
+  const dial = NETWORKS_BY_COUNTRY[country]?.dial ?? '';
+  const digits = international.replace(/\D/g, '');
+  return dial && digits.startsWith(dial) ? digits.slice(dial.length) : digits;
 }

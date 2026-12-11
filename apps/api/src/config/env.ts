@@ -29,8 +29,12 @@ export type Env = {
   TELEGRAM_WEBHOOK_SECRET: string;
   /** Chat de l'administrateur : alertes de demandes de retrait. */
   TELEGRAM_ADMIN_CHAT_ID: string;
-  /** Adresse publique de cette API (webhook Telegram). */
+  /** Adresse publique de cette API (webhooks Telegram et Money Fusion). */
   PUBLIC_API_URL: string;
+  /** Lien API Money Fusion (secret, propre au compte). Vide = Money Fusion désactivé. */
+  MONEYFUSION_API_URL: string;
+  /** Réseaux encaissés directement par Money Fusion (codes séparés par des virgules). */
+  MONEYFUSION_NETWORKS: string[];
 };
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -65,7 +69,16 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     TELEGRAM_WEBHOOK_SECRET: str('TELEGRAM_WEBHOOK_SECRET', ''),
     TELEGRAM_ADMIN_CHAT_ID: str('TELEGRAM_ADMIN_CHAT_ID', ''),
     PUBLIC_API_URL: str('PUBLIC_API_URL', 'https://boutiko.onrender.com').replace(/\/+$/, ''),
+    MONEYFUSION_API_URL: str('MONEYFUSION_API_URL', ''),
+    MONEYFUSION_NETWORKS: str('MONEYFUSION_NETWORKS', 'mtn_gn,orange_gn,orange_ml')
+      .split(',')
+      .map((n) => n.trim().toLowerCase())
+      .filter(Boolean),
   };
+
+  if (env.MONEYFUSION_API_URL && !env.MONEYFUSION_API_URL.startsWith('https://')) {
+    throw new Error('MONEYFUSION_API_URL doit être une adresse https (lien API copié depuis Money Fusion).');
+  }
 
   // Clé live sur l'adresse sandbox (ou l'inverse) : refus net, pour ne jamais mélanger.
   if (env.SASPAY_SECRET_KEY) {

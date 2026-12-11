@@ -12,6 +12,8 @@ import { MetaCapiService } from './notifications/meta-capi.service.js';
 import { CheckoutController } from './payments/checkout.controller.js';
 import { InternalGuard } from './payments/internal.guard.js';
 import { OrdersController } from './payments/orders.controller.js';
+import { MoneyFusionClient } from './moneyfusion/moneyfusion.client.js';
+import { MoneyFusionWebhookController } from './payments/moneyfusion-webhook.controller.js';
 import { PaymentReconciler } from './payments/payment-reconciler.js';
 import { PaymentsService } from './payments/payments.service.js';
 import { SaspayWebhookController } from './payments/saspay-webhook.controller.js';
@@ -35,11 +37,12 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       serviceId: 'api',
     }),
   ],
-  controllers: [AppController, MeController, CheckoutController, SaspayWebhookController, OrdersController, TelegramWebhookController, PayoutNotifyController],
+  controllers: [AppController, MeController, CheckoutController, SaspayWebhookController, MoneyFusionWebhookController, OrdersController, TelegramWebhookController, PayoutNotifyController],
   providers: [
     JwtVerifier,
     SupabaseService,
     SaspayClient,
+    MoneyFusionClient,
     TelegramService,
     EmailService,
     MetaCapiService,

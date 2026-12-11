@@ -4,7 +4,8 @@ import type { Env } from '../config/env.js';
 import { EmailService, emailLayout } from '../notifications/email.service.js';
 import { MetaCapiService, type CapiBuyer } from '../notifications/meta-capi.service.js';
 import { classifyFailure, FAILURE_ADVICE, FAILURE_REASONS, type FailureReason } from '../saspay/failure.js';
-import { CARD_NETWORK, isKnownNetwork, PREPAY_OTP_NETWORKS, toInternational } from '../saspay/networks.js';
+import { MoneyFusionClient, MoneyFusionError } from '../moneyfusion/moneyfusion.client.js';
+import { CARD_NETWORK, isKnownNetwork, PREPAY_OTP_NETWORKS, toInternational, toLocal } from '../saspay/networks.js';
 import { SaspayClient, SaspayError, type SaspayStatus } from '../saspay/saspay.client.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
 import { tg, TelegramService } from '../telegram/telegram.service.js';
@@ -53,6 +54,7 @@ type PaymentRow = {
   id: string;
   order_id: string;
   store_id: string;
+  provider: string;
   status: 'pending' | 'succeeded' | 'failed' | 'canceled' | 'refunded';
   provider_reference: string | null;
   network: string | null;
@@ -62,6 +64,13 @@ type PaymentRow = {
   created_at: string;
 };
 
+/** Refus SasPay qui basculent l'acheteur vers la page Money Fusion au lieu d'un échec. */
+const FALLBACK_CODES = new Set(['no_route_available', 'card_payments_disabled', 'invalid_method', 'unreachable']);
+/** Devises acceptées par Money Fusion (montant en F CFA). */
+const MONEYFUSION_CURRENCIES = new Set(['XOF', 'XAF']);
+/** « no paid » chez Money Fusion : l'acheteur a ce délai pour payer avant l'échec. */
+const MONEYFUSION_UNPAID_AFTER_MS = 20 * 60_000;
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const SLUG_RE = /^[a-z0-9-]{1,64}$/;
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -70,16 +79,26 @@ const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0
 export class PaymentsService {
   private readonly log = new Logger('Payments');
   private readonly rootDomain: string;
+  private readonly publicApiUrl: string;
+  private readonly moneyFusionNetworks: Set<string>;
 
   constructor(
     private readonly supabase: SupabaseService,
     private readonly saspay: SaspayClient,
+    private readonly moneyFusion: MoneyFusionClient,
     private readonly email: EmailService,
     private readonly meta: MetaCapiService,
     private readonly telegram: TelegramService,
     config: ConfigService<Env, true>,
   ) {
     this.rootDomain = config.get('ROOT_DOMAIN', { infer: true });
+    this.publicApiUrl = config.get('PUBLIC_API_URL', { infer: true });
+    this.moneyFusionNetworks = new Set(config.get('MONEYFUSION_NETWORKS', { infer: true }));
+  }
+
+  /** Réseau encaissé directement par Money Fusion (SasPay n'y a pas de route). */
+  private viaMoneyFusion(network: string, currency: string): boolean {
+    return this.moneyFusion.configured && this.moneyFusionNetworks.has(network) && MONEYFUSION_CURRENCIES.has(currency);
   }
 
   private get db() {
@@ -130,7 +149,8 @@ export class PaymentsService {
     const currency = product.currency as string;
     const promo = raw.promoCode ? await this.quotePromo(store.id, product.id, subtotal, currency, raw.promoCode) : null;
     const amount = subtotal - (promo?.discount ?? 0);
-    if (amount > 0 && !this.saspay.configured) throw new ServiceUnavailableException('Le paiement en ligne sera disponible très bientôt.');
+    if (amount > 0 && !this.saspay.configured && !this.moneyFusion.configured)
+      throw new ServiceUnavailableException('Le paiement en ligne sera disponible très bientôt.');
 
     const isCard = input.network === CARD_NETWORK;
     const phone = toInternational(input.country, input.phone) ?? (amount === 0 ? null : undefined);
@@ -192,12 +212,13 @@ export class PaymentsService {
       return { orderId: order.id, token: order.access_token, status: 'paid', redirectUrl: null, failure: null };
     }
 
+    const direct = this.viaMoneyFusion(input.network, currency);
     const { data: payment, error: payError } = await this.db
       .from('payments')
       .insert({
         order_id: order.id,
         store_id: store.id,
-        provider: 'saspay',
+        provider: direct ? 'moneyfusion' : 'saspay',
         method: isCard ? 'card' : 'mobile_money',
         operator: input.network.split('_')[0],
         network: input.network,
@@ -207,6 +228,18 @@ export class PaymentsService {
       .select('id')
       .single();
     if (payError || !payment) throw this.fail('Création du paiement impossible', payError);
+
+    const toMoneyFusion = () =>
+      this.startMoneyFusion({
+        paymentId: payment.id,
+        order,
+        storeSlug: store.slug,
+        label: product.name,
+        name: input.name,
+        phone: toLocal(input.country, phone ?? input.phone),
+        amount: Math.round(majorAmount),
+      });
+    if (direct) return toMoneyFusion();
 
     const [firstName, ...rest] = input.name.split(' ');
     try {
@@ -245,10 +278,79 @@ export class PaymentsService {
       };
     } catch (e) {
       if (!(e instanceof SaspayError)) throw e;
+      // SasPay ne peut pas encaisser ce réseau : l'acheteur paie sur la page Money Fusion.
+      if (e.code && FALLBACK_CODES.has(e.code) && this.moneyFusion.configured && MONEYFUSION_CURRENCIES.has(currency)) {
+        this.log.warn(`SasPay ${e.code} sur ${input.network} : bascule vers Money Fusion (commande ${order.number}).`);
+        await this.db.from('payments').update({ provider: 'moneyfusion', raw: { saspay_refusal: { code: e.code, message: e.message } } }).eq('id', payment.id);
+        return toMoneyFusion();
+      }
       const code = refusalReason(e);
       await this.markFailed(payment.id, code, `${e.code ?? 'error'}: ${e.message}`);
       return { orderId: order.id, token: order.access_token, status: 'failed', redirectUrl: null, failure: describe(code) };
     }
+  }
+
+  /** Paiement sur la page hébergée Money Fusion : l'acheteur y est redirigé puis revient sur « merci ». */
+  private async startMoneyFusion(p: {
+    paymentId: string;
+    order: { id: string; number: number; access_token: string };
+    storeSlug: string;
+    label: string;
+    name: string;
+    phone: string;
+    amount: number;
+  }): Promise<CheckoutStart> {
+    try {
+      const { token, url } = await this.moneyFusion.createPayment({
+        amount: p.amount,
+        label: p.label,
+        phone: p.phone,
+        name: p.name,
+        orderId: p.order.id,
+        paymentId: p.paymentId,
+        returnUrl: this.thankYouUrl(p.storeSlug, p.order),
+        webhookUrl: `${this.publicApiUrl}/webhooks/moneyfusion`,
+      });
+      await this.db.from('payments').update({ provider: 'moneyfusion', provider_reference: token }).eq('id', p.paymentId);
+      return { orderId: p.order.id, token: p.order.access_token, status: 'pending', redirectUrl: url, failure: null };
+    } catch (e) {
+      if (!(e instanceof MoneyFusionError)) throw e;
+      this.log.warn(`Money Fusion refuse la commande ${p.order.number} : ${e.message.slice(0, 200)}`);
+      await this.markFailed(p.paymentId, 'technical', `moneyfusion: ${e.message}`.slice(0, 500));
+      return { orderId: p.order.id, token: p.order.access_token, status: 'failed', redirectUrl: null, failure: describe('technical') };
+    }
+  }
+
+  /**
+   * Statut à jour chez le prestataire du paiement. Money Fusion : « no paid » ne devient
+   * un échec qu'après le délai laissé à l'acheteur ; les frais sont notés au succès.
+   */
+  private async providerStatus(payment: Pick<PaymentRow, 'id' | 'provider' | 'provider_reference' | 'created_at'>): Promise<SaspayStatus> {
+    const ref = String(payment.provider_reference);
+    if (payment.provider !== 'moneyfusion') return this.saspay.verify(ref);
+    const d = await this.moneyFusion.detail(ref);
+    if (d.status === 'SUCCESS') {
+      if (d.fee != null) await this.recordProviderFee(payment.id, d.fee);
+      return 'SUCCESS';
+    }
+    if (d.status === 'FAILED') return 'FAILED';
+    if (d.status === 'NOT_PAID' && Date.now() - Date.parse(payment.created_at) > MONEYFUSION_UNPAID_AFTER_MS) return 'FAILED';
+    return 'PENDING';
+  }
+
+  /**
+   * Notification Money Fusion (non signée) : simple signal. Le statut est toujours
+   * redemandé à Money Fusion avant de régler quoi que ce soit.
+   */
+  async confirmMoneyFusion(token: string): Promise<'unknown' | 'pending' | 'settled'> {
+    const payment = await this.paymentByReference(token, 'moneyfusion');
+    if (!payment) return 'unknown';
+    if (payment.status === 'succeeded') return 'settled';
+    await this.db.from('payments').update({ last_checked_at: new Date().toISOString() }).eq('id', payment.id);
+    const s = await this.providerStatus(payment);
+    if (s === 'PENDING') return 'pending';
+    await this.settle(payment.id, s);
+    return 'settled';
   }
 
   /* ─── Codes promo ─────────────────────────────────────────────────────── */
@@ -303,7 +405,7 @@ export class PaymentsService {
       if (Date.now() - last > 4000) {
         await this.db.from('payments').update({ last_checked_at: new Date().toISOString() }).eq('id', payment.id);
         try {
-          const s = await this.saspay.verify(payment.provider_reference);
+          const s = await this.providerStatus(payment);
           if (s !== 'PENDING') await this.settle(payment.id, s);
         } catch (e) {
           this.log.warn(`Vérification ${payment.id} impossible : ${(e as Error).message}`);
@@ -399,11 +501,11 @@ export class PaymentsService {
    * acheteur parti avant la fin). Laisse 3 min au parcours normal, ignore au-delà de 7 jours.
    */
   async reconcilePending(): Promise<{ checked: number; settled: number }> {
-    if (!this.saspay.configured) return { checked: 0, settled: 0 };
+    if (!this.saspay.configured && !this.moneyFusion.configured) return { checked: 0, settled: 0 };
     const now = Date.now();
     const { data: rows, error } = await this.db
       .from('payments')
-      .select('id, provider_reference')
+      .select('id, provider, provider_reference, created_at')
       .eq('status', 'pending')
       .not('provider_reference', 'is', null)
       .lt('created_at', new Date(now - 3 * 60_000).toISOString())
@@ -416,7 +518,7 @@ export class PaymentsService {
     for (const p of rows ?? []) {
       try {
         await this.db.from('payments').update({ last_checked_at: new Date().toISOString() }).eq('id', p.id);
-        const s = await this.saspay.verify(String(p.provider_reference));
+        const s = await this.providerStatus(p as Pick<PaymentRow, 'id' | 'provider' | 'provider_reference' | 'created_at'>);
         if (s !== 'PENDING') {
           await this.settle(p.id, s);
           settled++;
@@ -454,7 +556,7 @@ export class PaymentsService {
     // Échec ou annulation : on cherche le motif chez SasPay.
     let message: string | null = null;
     let reason: FailureReason = status === 'CANCELLED' ? 'cancelled' : 'unknown';
-    if (payment.provider_reference) {
+    if (payment.provider_reference && payment.provider === 'saspay') {
       try {
         const detail = await this.saspay.transaction(payment.provider_reference);
         message = detail.errorMessage;
@@ -662,8 +764,8 @@ export class PaymentsService {
 
   /* ─── Outils ──────────────────────────────────────────────────────────── */
 
-  async paymentByReference(reference: string): Promise<PaymentRow | null> {
-    const { data } = await this.db.from('payments').select('*').eq('provider', 'saspay').eq('provider_reference', reference).maybeSingle();
+  async paymentByReference(reference: string, provider: 'saspay' | 'moneyfusion' = 'saspay'): Promise<PaymentRow | null> {
+    const { data } = await this.db.from('payments').select('*').eq('provider', provider).eq('provider_reference', reference).maybeSingle();
     return (data as PaymentRow | null) ?? null;
   }
 

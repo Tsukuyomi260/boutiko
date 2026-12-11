@@ -217,7 +217,7 @@ export function CheckoutForm({ storeSlug, basePath, defaultCountry, product, ani
         <span className="relative flex size-20 items-center justify-center">
           <span aria-hidden className="absolute inset-0 rounded-full opacity-25 motion-safe:animate-ping" style={{ background: "var(--store)" }} />
           <span className="relative flex size-20 items-center justify-center rounded-full text-white" style={{ background: "var(--store)" }}>
-            {step === "redirect" ? <CreditCard aria-hidden className="size-8" strokeWidth={1.8} /> : <Smartphone aria-hidden className="size-8" strokeWidth={1.8} />}
+            {step === "redirect" && isCard ? <CreditCard aria-hidden className="size-8" strokeWidth={1.8} /> : <Smartphone aria-hidden className="size-8" strokeWidth={1.8} />}
           </span>
         </span>
 
