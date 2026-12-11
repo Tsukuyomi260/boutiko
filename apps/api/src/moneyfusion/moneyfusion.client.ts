@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { fetch as proxiedFetch, ProxyAgent } from 'undici';
 import type { Env } from '../config/env.js';
 
 /*
@@ -66,9 +67,16 @@ export function mapMoneyFusionEvent(event: unknown): 'SUCCESS' | 'FAILED' | null
 export class MoneyFusionClient {
   private readonly log = new Logger('MoneyFusion');
   private readonly apiUrl: string;
+  /**
+   * Proxy à IP fixe (Money Fusion n'accepte que des IP uniques déclarées, Render n'a que
+   * des plages partagées). Utilisé pour la création des paiements seulement.
+   */
+  private readonly proxy: ProxyAgent | null;
 
   constructor(config: ConfigService<Env, true>) {
     this.apiUrl = config.get('MONEYFUSION_API_URL', { infer: true });
+    const proxyUrl = config.get('MONEYFUSION_PROXY_URL', { infer: true });
+    this.proxy = proxyUrl ? new ProxyAgent(proxyUrl) : null;
   }
 
   get configured(): boolean {
@@ -87,7 +95,7 @@ export class MoneyFusionClient {
       return_url: p.returnUrl,
       webhook_url: p.webhookUrl,
     };
-    const data = await this.call('POST', this.apiUrl, body);
+    const data = await this.call('POST', this.apiUrl, body, true);
     const token = typeof data.token === 'string' ? data.token : '';
     const url = typeof data.url === 'string' ? data.url : '';
     if (data.statut !== true || !token || !url.startsWith('https://')) {
@@ -110,15 +118,16 @@ export class MoneyFusionClient {
     };
   }
 
-  private async call(method: 'GET' | 'POST', url: string, body?: unknown): Promise<Record<string, unknown>> {
-    let res: Response;
+  private async call(method: 'GET' | 'POST', url: string, body?: unknown, viaProxy = false): Promise<Record<string, unknown>> {
+    const init = {
+      method,
+      headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(25_000),
+    };
+    let res: { ok: boolean; status: number; text(): Promise<string> };
     try {
-      res = await fetch(url, {
-        method,
-        headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
-        ...(body ? { body: JSON.stringify(body) } : {}),
-        signal: AbortSignal.timeout(25_000),
-      });
+      res = viaProxy && this.proxy ? await proxiedFetch(url, { ...init, dispatcher: this.proxy }) : await fetch(url, init);
     } catch (e) {
       this.log.warn(`Money Fusion injoignable (${method}) : ${(e as Error).message}`);
       throw new MoneyFusionError('Money Fusion injoignable', 503);

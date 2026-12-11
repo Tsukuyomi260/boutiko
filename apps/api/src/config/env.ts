@@ -35,6 +35,8 @@ export type Env = {
   MONEYFUSION_API_URL: string;
   /** Réseaux encaissés directement par Money Fusion (codes séparés par des virgules). */
   MONEYFUSION_NETWORKS: string[];
+  /** Proxy à IP fixe pour Money Fusion (http://utilisateur:motdepasse@hote:port). Vide = appel direct. */
+  MONEYFUSION_PROXY_URL: string;
 };
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -74,7 +76,12 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       .split(',')
       .map((n) => n.trim().toLowerCase())
       .filter(Boolean),
+    MONEYFUSION_PROXY_URL: str('MONEYFUSION_PROXY_URL', ''),
   };
+
+  if (env.MONEYFUSION_PROXY_URL && !/^https?:\/\/[^\s]+$/.test(env.MONEYFUSION_PROXY_URL)) {
+    throw new Error('MONEYFUSION_PROXY_URL doit être de la forme http://utilisateur:motdepasse@hote:port.');
+  }
 
   if (env.MONEYFUSION_API_URL && !env.MONEYFUSION_API_URL.startsWith('https://')) {
     throw new Error('MONEYFUSION_API_URL doit être une adresse https (lien API copié depuis Money Fusion).');

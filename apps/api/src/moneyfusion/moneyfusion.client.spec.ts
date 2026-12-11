@@ -2,10 +2,19 @@ import type { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
 import { mapMoneyFusionEvent, mapMoneyFusionStatus, MoneyFusionClient, MoneyFusionError } from './moneyfusion.client.js';
 
+const undiciFetch = vi.hoisted(() => vi.fn());
+vi.mock('undici', () => ({
+  fetch: undiciFetch,
+  ProxyAgent: class {
+    constructor(readonly url: string) {}
+  },
+}));
+
 const API_URL = 'https://pay.moneyfusion.net/boutiko/test/pay/';
 
-function client(apiUrl = API_URL) {
-  return new MoneyFusionClient({ get: () => apiUrl } as unknown as ConfigService<Env, true>);
+function client(apiUrl = API_URL, proxyUrl = '') {
+  const values: Record<string, string> = { MONEYFUSION_API_URL: apiUrl, MONEYFUSION_PROXY_URL: proxyUrl };
+  return new MoneyFusionClient({ get: (key: string) => values[key] ?? '' } as unknown as ConfigService<Env, true>);
 }
 
 function mockFetch(status: number, body: unknown) {
@@ -70,6 +79,18 @@ describe('MoneyFusionClient', () => {
       return_url: payment.returnUrl,
       webhook_url: payment.webhookUrl,
     });
+  });
+
+  it('creates the payment through the fixed-IP proxy when one is set, status stays direct', async () => {
+    const direct = mockFetch(200, { statut: true, data: { statut: 'pending' } });
+    undiciFetch.mockResolvedValue(new Response(JSON.stringify({ statut: true, token: 'tok9', url: 'https://payin.moneyfusion.net/payment/tok9/x' })));
+    const c = client(API_URL, 'http://user:pass@proxy.example.com:80');
+    await c.createPayment(payment);
+    expect(undiciFetch).toHaveBeenCalledTimes(1);
+    expect(undiciFetch.mock.calls[0][1].dispatcher.url).toBe('http://user:pass@proxy.example.com:80');
+    expect(direct).not.toHaveBeenCalled();
+    await c.detail('tok9');
+    expect(direct).toHaveBeenCalledTimes(1);
   });
 
   it('turns a refusal (unauthorised IP…) into an error', async () => {
