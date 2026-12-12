@@ -26,6 +26,7 @@ export const PAY_COUNTRIES: { code: string; name: string; dial: string; networks
   { code: "TG", name: "Togo", dial: "228", networks: [N("togocel", "Mixx by Yas", "#FFD100"), N("moov_tg", "Moov Money", "#0A62B0")] },
   { code: "BF", name: "Burkina Faso", dial: "226", networks: [N("orange_bf", "Orange Money", "#FF7900"), N("moov_bf", "Moov Money", "#0A62B0")] },
   // Mali : Orange Money, encaissé par Money Fusion (page de paiement sécurisée).
+  // Prestataire choisi par réseau côté API : apps/api/src/payments/routing.ts (SASPAY_FIRST_NETWORKS).
   { code: "ML", name: "Mali", dial: "223", networks: [N("orange_ml", "Orange Money", "#FF7900")] },
   { code: "NE", name: "Niger", dial: "227", networks: [N("airtel_ne", "Airtel Money", "#E40000")] },
   { code: "CM", name: "Cameroun", dial: "237", networks: [N("mtn_cm", "MTN MoMo", "#FFCB05"), N("orange_cm", "Orange Money", "#FF7900")] },

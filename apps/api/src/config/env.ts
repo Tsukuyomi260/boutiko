@@ -34,13 +34,19 @@ export type Env = {
   /** Lien API Money Fusion (secret, propre au compte). Vide = Money Fusion désactivé. */
   MONEYFUSION_API_URL: string;
   /**
-   * Prestataire essayé en premier : « moneyfusion » (défaut) ou « saspay ». L'autre prend
-   * le relais s'il est en panne. Changer cette variable sur Render suffit pour inverser.
+   * Prestataire essayé en premier : « auto » (défaut, choisi réseau par réseau), ou
+   * « saspay » / « moneyfusion » pour le forcer partout (interrupteur d'urgence, sans déploiement).
+   * L'autre prend toujours le relais s'il est en panne.
    */
-  PAYMENT_PRIMARY: 'moneyfusion' | 'saspay';
+  PAYMENT_PRIMARY: 'auto' | 'moneyfusion' | 'saspay';
   /** Proxy à IP fixe pour Money Fusion (http://utilisateur:motdepasse@hote:port). Vide = appel direct. */
   MONEYFUSION_PROXY_URL: string;
 };
+
+function paymentPrimary(value: string): Env['PAYMENT_PRIMARY'] {
+  const v = value.toLowerCase();
+  return v === 'saspay' || v === 'moneyfusion' ? v : 'auto';
+}
 
 export function validateEnv(raw: Record<string, unknown>): Env {
   const missing: string[] = [];
@@ -75,7 +81,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     TELEGRAM_ADMIN_CHAT_ID: str('TELEGRAM_ADMIN_CHAT_ID', ''),
     PUBLIC_API_URL: str('PUBLIC_API_URL', 'https://boutiko.onrender.com').replace(/\/+$/, ''),
     MONEYFUSION_API_URL: str('MONEYFUSION_API_URL', ''),
-    PAYMENT_PRIMARY: str('PAYMENT_PRIMARY', 'moneyfusion').toLowerCase() === 'saspay' ? 'saspay' : 'moneyfusion',
+    PAYMENT_PRIMARY: paymentPrimary(str('PAYMENT_PRIMARY', 'auto')),
     MONEYFUSION_PROXY_URL: str('MONEYFUSION_PROXY_URL', ''),
   };
 

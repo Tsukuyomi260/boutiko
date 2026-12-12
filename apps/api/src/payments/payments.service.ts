@@ -10,7 +10,7 @@ import { SaspayClient, SaspayError, type SaspayStatus } from '../saspay/saspay.c
 import { SupabaseService } from '../supabase/supabase.service.js';
 import { tg, TelegramService } from '../telegram/telegram.service.js';
 import { formatMoney, minorUnit } from './money.js';
-import { CircuitBreaker, moneyFusionOutcome, providerOrder, type Provider } from './routing.js';
+import { CircuitBreaker, moneyFusionOutcome, providerOrder, type PaymentPrimary, type Provider } from './routing.js';
 
 export type CheckoutInput = {
   storeSlug: string;
@@ -89,8 +89,8 @@ export class PaymentsService {
   private readonly log = new Logger('Payments');
   private readonly rootDomain: string;
   private readonly publicApiUrl: string;
-  /** Prestataire essayé en premier (PAYMENT_PRIMARY). */
-  private readonly primary: Provider;
+  /** Prestataire essayé en premier (PAYMENT_PRIMARY) : « auto » = choisi par réseau. */
+  private readonly primary: PaymentPrimary;
   /** Money Fusion en panne : les paiements partent directement chez SasPay quelques minutes. */
   private readonly moneyFusionBreaker = new CircuitBreaker();
 

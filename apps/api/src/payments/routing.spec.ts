@@ -1,14 +1,35 @@
-import { CircuitBreaker, MONEYFUSION_EXPIRE_MS, moneyFusionOutcome, providerOrder } from './routing.js';
+import {
+  CircuitBreaker,
+  MONEYFUSION_EXPIRE_MS,
+  moneyFusionOutcome,
+  providerOrder,
+  type PaymentPrimary,
+} from './routing.js';
 
-const base = { network: 'mtn_bj', currency: 'XOF', primary: 'moneyfusion' as const, moneyFusionUsable: true, saspayConfigured: true };
+const base = {
+  network: 'orange_gn',
+  currency: 'XOF',
+  primary: 'auto' as PaymentPrimary,
+  moneyFusionUsable: true,
+  saspayConfigured: true,
+};
 
 describe('providerOrder', () => {
-  it('tries Money Fusion first, SasPay on standby', () => {
-    expect(providerOrder(base)).toEqual(['moneyfusion', 'saspay']);
+  it('auto: SasPay first where its payments already went through', () => {
+    for (const network of ['orange_cm', 'airtel_cd', 'vodacom_cd', 'wave_ci', 'mtn_bj', 'orange_sn', 'airtel_ga', 'moov_bf']) {
+      expect(providerOrder({ ...base, network })).toEqual(['saspay', 'moneyfusion']);
+    }
   });
 
-  it('flips the order with the PAYMENT_PRIMARY kill switch', () => {
-    expect(providerOrder({ ...base, primary: 'saspay' })).toEqual(['saspay', 'moneyfusion']);
+  it('auto: Money Fusion first everywhere else', () => {
+    for (const network of ['orange_gn', 'mtn_gn', 'orange_ml', 'wave_sn', 'orange_ci', 'orange_bf', 'moov_tg', 'moov_bj']) {
+      expect(providerOrder({ ...base, network })).toEqual(['moneyfusion', 'saspay']);
+    }
+  });
+
+  it('PAYMENT_PRIMARY forces one provider first for every network (kill switch)', () => {
+    expect(providerOrder({ ...base, primary: 'saspay', network: 'orange_gn' })).toEqual(['saspay', 'moneyfusion']);
+    expect(providerOrder({ ...base, primary: 'moneyfusion', network: 'orange_cm' })).toEqual(['moneyfusion', 'saspay']);
   });
 
   it('skips Money Fusion when it is down (circuit open) or not configured', () => {
