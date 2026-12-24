@@ -19,7 +19,7 @@ export class EmailService {
       this.log.warn(`RESEND_API_KEY absente : e-mail « ${input.subject} » non envoyé.`);
       return false;
     }
-    // « Studio Awa via Boutiko <commandes@boutiko.org> »
+    // « Studio Awa via Boutiko <commandes@boutiko.site> »
     const address = this.from.match(/<([^>]+)>/)?.[1] ?? this.from;
     const from = input.fromName ? `${input.fromName.replace(/[<>"]/g, '')} via Boutiko <${address}>` : this.from;
     try {
@@ -71,6 +71,6 @@ ${rows ? `<tr><td style="border-top:1px solid #eeeeef;border-bottom:1px solid #e
 ${cta}
 <tr><td style="font-size:12px;line-height:1.6;color:#6b7280">${esc(o.footer)}</td></tr>
 </table>
-<p style="font-size:12px;color:#9ca3af;margin:16px 0 0">Propulsé par Boutiko · boutiko.org</p>
+<p style="font-size:12px;color:#9ca3af;margin:16px 0 0">Propulsé par Boutiko · boutiko.site</p>
 </td></tr></table></body></html>`;
 }

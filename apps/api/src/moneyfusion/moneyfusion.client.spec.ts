@@ -30,7 +30,7 @@ const payment = {
   name: 'Falikou Kande',
   orderId: 'order-1',
   paymentId: 'pay-1',
-  returnUrl: 'https://hermes-store.boutiko.org/merci/order-1?t=abc',
+  returnUrl: 'https://hermes-store.boutiko.site/merci/order-1?t=abc',
   webhookUrl: 'https://boutiko.onrender.com/webhooks/moneyfusion',
 };
 

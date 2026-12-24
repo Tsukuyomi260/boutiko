@@ -67,7 +67,7 @@ async function List({ searchParams }: PageProps<"/admin/boutiques">) {
                 </a>
               </span>
               <span className="truncate text-[13px] text-ink-muted">
-                {s.slug}.boutiko.org · {s.owner_email}
+                {s.slug}.boutiko.site · {s.owner_email}
               </span>
               <span className="text-xs text-ink-muted tabular-nums">
                 {formatNumber(Number(s.products))} produit(s) · {formatNumber(Number(s.sales))} vente(s) · {formatMoney(Number(s.revenue), "XOF")} vendus ·

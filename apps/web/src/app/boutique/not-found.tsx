@@ -12,7 +12,7 @@ export default function StoreNotFound() {
           Cette adresse ne correspond à aucune boutique en ligne. Vérifiez le lien qu&apos;on vous a envoyé.
         </p>
       </div>
-      <a href="https://boutiko.org" className="text-sm font-semibold text-brand-2 hover:text-brand">
+      <a href="https://boutiko.site" className="text-sm font-semibold text-brand-2 hover:text-brand">
         Créer ma boutique sur Boutiko
       </a>
     </div>

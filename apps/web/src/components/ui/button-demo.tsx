@@ -21,7 +21,7 @@ export function ButtonStatesDemo() {
         Publier le produit
         <ArrowRight aria-hidden className="nudge" strokeWidth={2.2} />
       </Button>
-      <CopyButton value="https://studio-awa.boutiko.org/payer/guide-couture" label="Copier le lien" />
+      <CopyButton value="https://studio-awa.boutiko.site/payer/guide-couture" label="Copier le lien" />
     </div>
   );
 }

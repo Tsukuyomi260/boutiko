@@ -24,9 +24,9 @@ services:
       - key: NODE_ENV
         value: production
       - key: ROOT_DOMAIN
-        value: boutiko.org
+        value: boutiko.site
       - key: WEB_ORIGINS
-        value: https://boutiko.org,https://www.boutiko.org,https://app.boutiko.org
+        value: https://boutiko.site,https://www.boutiko.site,https://app.boutiko.site
       - key: DOWNLOAD_LINK_TTL_SECONDS
         value: "300"
       - key: SUPABASE_URL
@@ -46,7 +46,7 @@ services:
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM
-        value: Boutiko <commandes@boutiko.org>
+        value: Boutiko <commandes@boutiko.site>
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: TELEGRAM_BOT_USERNAME

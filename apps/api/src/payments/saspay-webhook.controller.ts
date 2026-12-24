@@ -10,7 +10,7 @@ import { isValidSaspaySignature } from './webhook-signature.js';
 type WebhookBody = { event?: string; data?: { id?: string; reference?: string; status?: string; fee?: string | number; currency?: string } };
 
 /**
- * Webhooks SasPay : https://api.boutiko.org/webhooks/saspay
+ * Webhooks SasPay : https://api.boutiko.site/webhooks/saspay
  * Signature vérifiée sur le corps brut, événement stocké avant traitement (idempotence),
  * puis règlement du paiement. Toujours 200 une fois l'événement accepté, pour éviter les relances inutiles.
  */

@@ -52,7 +52,7 @@ async function Shell({ params, children }: { params: LayoutProps<"/boutique/[sto
           <span>
             © {store.name} · Paiement par Mobile Money{CARD_ENABLED ? " et carte bancaire" : ""}
           </span>
-          <a href="https://boutiko.org" className="font-semibold text-ink-soft hover:text-ink">
+          <a href="https://boutiko.site" className="font-semibold text-ink-soft hover:text-ink">
             Propulsé par Boutiko
           </a>
         </div>

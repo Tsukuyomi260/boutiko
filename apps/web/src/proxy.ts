@@ -2,10 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { RESERVED_SLUGS } from "@/lib/slug";
 import { updateSession } from "@/lib/supabase/proxy";
 
-const ROOT_DOMAIN = (process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "boutiko.org").toLowerCase();
+const ROOT_DOMAIN = (process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "boutiko.site").toLowerCase();
 
 /**
- * Boutique demandée par l'adresse : « studio-awa.boutiko.org » → « studio-awa ».
+ * Boutique demandée par l'adresse : « studio-awa.boutiko.site » → « studio-awa ».
  * En local, « studio-awa.localhost:3000 » marche aussi.
  */
 function storeSlugFromHost(host: string | null): string | null {

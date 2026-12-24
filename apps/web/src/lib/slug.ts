@@ -1,5 +1,5 @@
 /**
- * Adresse de boutique : studio-awa.boutiko.org.
+ * Adresse de boutique : studio-awa.boutiko.site.
  * Mêmes règles que la contrainte SQL de public.stores.slug.
  */
 
@@ -59,7 +59,7 @@ export function initials(name: string): string {
   return letters.toUpperCase();
 }
 
-/** Adresse publique de la boutique, sans protocole : studio-awa.boutiko.org. */
+/** Adresse publique de la boutique, sans protocole : studio-awa.boutiko.site. */
 export function storeHost(slug: string): string {
-  return `${slug}.${process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "boutiko.org"}`;
+  return `${slug}.${process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "boutiko.site"}`;
 }

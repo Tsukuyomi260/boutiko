@@ -9,7 +9,7 @@ type Update = {
 };
 
 /**
- * Webhook du bot : https://api.boutiko.org/webhooks/telegram
+ * Webhook du bot : https://api.boutiko.site/webhooks/telegram
  *   /start <jeton>  relie la boutique (jeton créé dans Paramètres → Notifications Telegram)
  *   /start          affiche l'identifiant du chat (utile pour l'administrateur)
  *   /stop           déconnecte toutes les boutiques reliées à ce chat

@@ -67,13 +67,13 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       .split(',')
       .map((o) => o.trim())
       .filter(Boolean),
-    ROOT_DOMAIN: str('ROOT_DOMAIN', 'boutiko.org'),
+    ROOT_DOMAIN: str('ROOT_DOMAIN', 'boutiko.site'),
     SASPAY_API_URL: str('SASPAY_API_URL', 'https://sandbox-api.saspay.me/api/v1').replace(/\/+$/, ''),
     SASPAY_SECRET_KEY: str('SASPAY_SECRET_KEY', ''),
     SASPAY_WEBHOOK_SECRET: str('SASPAY_WEBHOOK_SECRET', ''),
     INTERNAL_API_SECRET: str('INTERNAL_API_SECRET', ''),
     RESEND_API_KEY: str('RESEND_API_KEY', ''),
-    EMAIL_FROM: str('EMAIL_FROM', 'Boutiko <commandes@boutiko.org>'),
+    EMAIL_FROM: str('EMAIL_FROM', 'Boutiko <commandes@boutiko.site>'),
     DOWNLOAD_LINK_TTL_SECONDS: Number(str('DOWNLOAD_LINK_TTL_SECONDS', '300')),
     TELEGRAM_BOT_TOKEN: str('TELEGRAM_BOT_TOKEN', ''),
     TELEGRAM_BOT_USERNAME: str('TELEGRAM_BOT_USERNAME', 'Boutikobot').replace(/^@/, ''),

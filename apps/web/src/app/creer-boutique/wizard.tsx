@@ -33,7 +33,7 @@ export type WizardInitial = {
 };
 
 const TOTAL = 4;
-const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "boutiko.org";
+const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "boutiko.site";
 
 type Remote = { slug: string; status: SlugStatus; message?: string };
 type FormError = { message: string; field?: string };
