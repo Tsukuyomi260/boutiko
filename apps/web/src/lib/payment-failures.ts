@@ -7,6 +7,7 @@ export const FAILURE_LABELS: Record<string, string> = {
   invalid_number: "Numéro ou carte invalide",
   limit_exceeded: "Plafond dépassé",
   technical: "Erreur technique",
+  unavailable: "Opérateur indisponible",
   otp_required: "Code Orange Money requis",
   unknown: "Motif inconnu",
 };
@@ -22,6 +23,7 @@ const FAILURE_TIPS: Record<string, string> = {
   invalid_number: "Demandez de vérifier le numéro saisi.",
   limit_exceeded: "Proposez de payer avec un autre compte, ou demain.",
   technical: "Souvent passager\u00a0: proposez de réessayer un peu plus tard.",
+  unavailable: "Cet opérateur n'accepte pas encore les paiements\u00a0: proposez un autre moyen de paiement.",
   otp_required: "Orange Money demandait un code à saisir\u00a0: proposez de réessayer.",
   unknown: "L'opérateur n'a pas donné de raison.",
 };

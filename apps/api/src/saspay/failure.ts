@@ -10,6 +10,7 @@ export const FAILURE_REASONS = {
   invalid_number: 'Numéro ou carte invalide',
   limit_exceeded: 'Plafond dépassé',
   technical: 'Erreur technique',
+  unavailable: 'Opérateur indisponible',
   otp_required: 'Code Orange Money requis',
   unknown: 'Motif inconnu',
 } as const;
@@ -24,6 +25,7 @@ export const FAILURE_ADVICE: Record<FailureReason, string> = {
   invalid_number: 'Le numéro ou la carte semble incorrect. Vérifiez-le puis réessayez.',
   limit_exceeded: 'Vous avez atteint votre plafond de paiement. Essayez un autre moyen de paiement.',
   technical: "Un souci technique est survenu chez l'opérateur. Réessayez dans un instant.",
+  unavailable: "Le paiement avec cet opérateur n'est pas disponible pour le moment. Essayez un autre opérateur, ou revenez plus tard.",
   otp_required:
     'Pour ce paiement, Orange Money demande un code temporaire : générez-le depuis le menu Orange Money de votre téléphone (paiement marchand), puis réessayez en le saisissant.',
   unknown: "Le paiement n'a pas abouti. Réessayez ou choisissez un autre moyen de paiement.",
@@ -43,4 +45,24 @@ export function classifyFailure(message: string | null | undefined): FailureReas
   if (!message) return 'unknown';
   for (const [re, reason] of RULES) if (re.test(message)) return reason;
   return 'unknown';
+}
+
+/** Refus avant même le paiement (erreur 4xx de SasPay) : le code d'abord, sinon le message. */
+export function refusalReason(code: string | null, message: string): FailureReason {
+  switch (code) {
+    case 'invalid_customer':
+      return 'invalid_number';
+    case 'prepayment_otp_missing':
+      return 'declined';
+    // Ce réseau n'est pas encaissable : réessayer ne changerait rien, l'acheteur doit en choisir un autre.
+    case 'no_route_available':
+    case 'invalid_method':
+    case 'missing_method':
+    case 'no_exchange_rate':
+      return 'unavailable';
+    case 'unreachable':
+      return 'technical';
+    default:
+      return classifyFailure(message);
+  }
 }

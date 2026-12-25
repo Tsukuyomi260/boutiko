@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
 import { EmailService, emailLayout } from '../notifications/email.service.js';
 import { MetaCapiService, type CapiBuyer } from '../notifications/meta-capi.service.js';
-import { classifyFailure, FAILURE_ADVICE, FAILURE_REASONS, type FailureReason } from '../saspay/failure.js';
+import { classifyFailure, FAILURE_ADVICE, FAILURE_REASONS, refusalReason, type FailureReason } from '../saspay/failure.js';
 import { MoneyFusionClient, MoneyFusionError } from '../moneyfusion/moneyfusion.client.js';
 import { CARD_NETWORK, isKnownNetwork, PREPAY_OTP_NETWORKS, toInternational, toLocal } from '../saspay/networks.js';
 import { SaspayClient, SaspayError, type SaspayStatus } from '../saspay/saspay.client.js';
@@ -351,7 +351,7 @@ export class PaymentsService {
         await this.db.from('payments').update({ raw: { saspay_refusal: { code: e.code, message: e.message } } }).eq('id', c.paymentId);
         return null;
       }
-      const code = refusalReason(e);
+      const code = refusalReason(e.code, e.message);
       await this.markFailed(c.paymentId, code, `${e.code ?? 'error'}: ${e.message}`);
       return { orderId: c.order.id, token: c.order.access_token, status: 'failed', redirectUrl: null, failure: describe(code) };
     }
@@ -864,22 +864,4 @@ export class PaymentsService {
 function describe(code: FailureReason) {
   const c = code in FAILURE_REASONS ? code : 'unknown';
   return { code: c, label: FAILURE_REASONS[c], advice: FAILURE_ADVICE[c] };
-}
-
-/** Refus avant même le paiement (erreur 4xx de SasPay). */
-function refusalReason(e: SaspayError): FailureReason {
-  switch (e.code) {
-    case 'invalid_customer':
-      return 'invalid_number';
-    case 'prepayment_otp_missing':
-      return 'declined';
-    case 'no_route_available':
-    case 'invalid_method':
-    case 'missing_method':
-    case 'no_exchange_rate':
-    case 'unreachable':
-      return 'technical';
-    default:
-      return classifyFailure(e.message);
-  }
 }

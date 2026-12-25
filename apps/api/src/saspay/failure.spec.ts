@@ -1,4 +1,4 @@
-import { classifyFailure } from './failure.js';
+import { classifyFailure, refusalReason } from './failure.js';
 import { toInternational } from './networks.js';
 
 describe('classifyFailure', () => {
@@ -14,6 +14,19 @@ describe('classifyFailure', () => {
     [null, 'unknown'],
   ])('%s → %s', (message, expected) => {
     expect(classifyFailure(message)).toBe(expected);
+  });
+});
+
+describe('refusalReason', () => {
+  it.each([
+    ['no_route_available', 'Réseau non routé.', 'unavailable'],
+    ['invalid_method', 'Méthode inconnue', 'unavailable'],
+    ['unreachable', 'fetch failed', 'technical'],
+    ['invalid_customer', 'Client invalide', 'invalid_number'],
+    ['autre_code', 'Solde insuffisant', 'insufficient_funds'],
+    [null, 'Gateway indisponible', 'technical'],
+  ])('%s « %s » → %s', (code, message, expected) => {
+    expect(refusalReason(code, message)).toBe(expected);
   });
 });
 

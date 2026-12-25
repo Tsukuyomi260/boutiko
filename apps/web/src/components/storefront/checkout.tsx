@@ -250,14 +250,15 @@ export function Checkout({ store, product, basePath, country: defaultCountry }: 
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
-  /** L'acheteur veut changer de numéro ou d'opérateur : retour au formulaire, sur le champ du numéro. */
-  const toPhone = useRef(false);
+  /** L'acheteur veut changer de numéro ou d'opérateur : retour au formulaire, sur le champ à corriger. */
+  const toField = useRef<string | null>(null);
   function change() {
+    toField.current =
+      failure?.code === "unavailable" ? `[type=radio][value="${buyer.network}"]` : needOtp ? "[autocomplete=one-time-code]" : "[type=tel]";
     forgetPending();
     setOrder(null);
     setFailure(null);
     setOtp("");
-    toPhone.current = true;
     setStep("form");
   }
 
@@ -266,13 +267,13 @@ export function Checkout({ store, product, basePath, country: defaultCountry }: 
     if (step !== "form") {
       window.scrollTo({ top: 0 });
       panel.current?.focus({ preventScroll: true });
-    } else if (toPhone.current) {
-      toPhone.current = false;
-      const field = root.current?.querySelector<HTMLInputElement>(needOtp ? "[autocomplete=one-time-code]" : "[type=tel]");
+    } else if (toField.current) {
+      const field = root.current?.querySelector<HTMLInputElement>(toField.current);
+      toField.current = null;
       field?.focus({ preventScroll: true });
       field?.scrollIntoView({ block: "center" });
     }
-  }, [step, needOtp]);
+  }, [step]);
 
   /* ─── Affichage ─── */
 
@@ -500,22 +501,27 @@ const FAILURE_TITLES: Record<string, string> = {
   invalid_number: "Numéro incorrect",
   limit_exceeded: "Plafond atteint",
   technical: "L'opérateur ne répond pas",
+  unavailable: "Opérateur indisponible",
   otp_required: "Il faut un code Orange Money",
 };
 /** À corriger dans le formulaire : renvoyer la même demande échouerait encore. */
-const NEEDS_CHANGE = new Set(["invalid_number", "otp_required"]);
+const CHANGE_LABELS: Record<string, string> = {
+  invalid_number: "Corriger le numéro",
+  unavailable: "Changer d'opérateur",
+  otp_required: "Saisir le code",
+};
 
 function Failed({ failure, otpHelp, busy, onRetry, onChange }: { failure: Failure | null; otpHelp?: string; busy: boolean; onRetry: () => void; onChange: () => void }) {
   const code = failure?.code ?? "";
-  const needsChange = NEEDS_CHANGE.has(code);
+  const changeLabel = CHANGE_LABELS[code];
   return (
     <StatusPanel
       visual={<StatusIcon icon={CircleAlert} tone="danger" />}
       title={FAILURE_TITLES[code] ?? "Paiement non abouti"}
       actions={
-        needsChange ? (
+        changeLabel ? (
           <Button size="lg" onClick={onChange}>
-            {code === "otp_required" ? "Saisir le code" : "Corriger le numéro"}
+            {changeLabel}
           </Button>
         ) : (
           <>
