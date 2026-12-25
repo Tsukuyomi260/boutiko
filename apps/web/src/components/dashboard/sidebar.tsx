@@ -24,7 +24,7 @@ type SideMenuProps = {
  * portable (630 px), pour que toutes les sections restent visibles sans défiler.
  */
 const FLUID =
-  "[--gap:clamp(8px,calc((100dvh-600px)*0.06+6px),22px)] [--item:clamp(34px,calc((100dvh-640px)*0.045+34px),44px)] [--pad:clamp(12px,calc((100dvh-630px)*0.055+12px),24px)]";
+  "[--gap:clamp(8px,calc((100dvh-600px)*0.06+6px),22px)] [--item:clamp(31px,calc((100dvh-640px)*0.055+31px),44px)] [--pad:clamp(12px,calc((100dvh-630px)*0.055+12px),24px)]";
 
 /** Menu latéral, visible à partir des écrans larges (lg). */
 export function SideMenu({ groups, home, top, badges, footer }: SideMenuProps) {

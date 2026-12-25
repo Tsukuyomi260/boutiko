@@ -1,3 +1,4 @@
+import { Amount } from "@/components/ui/amount";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatMoneyShort } from "@/lib/format";
 import { discountPercent } from "@/lib/products";
@@ -32,10 +33,10 @@ export function Price({ base, promo, currency, size = "md", short, discount = tr
       <span
         className={cn(
           "font-bold tracking-[-0.03em] text-ink",
-          size === "lg" ? "text-[30px] leading-tight @max-xs:text-[23px]" : size === "md" ? "text-[22px] leading-tight" : "text-base",
+          size === "lg" ? "text-[36px] leading-none tracking-[-0.045em] @max-xs:text-[27px]" : size === "md" ? "text-[25px] leading-tight" : "text-base",
         )}
       >
-        {paid ? (short ? formatMoneyShort : formatMoney)(paid, currency) : "Gratuit"}
+        {!paid ? "Gratuit" : size === "sm" ? (short ? formatMoneyShort : formatMoney)(paid, currency) : <Amount value={paid} currency={currency} short={short} />}
       </span>
       {hasPromo ? (
         <>

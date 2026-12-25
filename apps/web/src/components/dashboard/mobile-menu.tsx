@@ -10,8 +10,9 @@ import { cn } from "@/lib/cn";
 import { CountBadge } from "./count-badge";
 import { isActive, navGroups, type NavBadges, type NavItem } from "./nav";
 
+/** Sans l'accueil : son onglet est toujours dans la barre du bas. */
 const items: NavItem[] = [
-  ...navGroups.flatMap((g) => g.items),
+  ...navGroups.flatMap((g) => g.items).filter((i) => i.href !== "/dashboard"),
   { href: "/dashboard/notifications", label: "Notifications", icon: Bell },
   { href: "/dashboard/compte", label: "Mon compte", icon: CircleUserRound },
 ];

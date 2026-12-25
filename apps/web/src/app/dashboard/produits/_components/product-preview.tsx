@@ -1,16 +1,17 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { PhonePreview, PreviewButton as PreviewSheetButton } from "@/components/dashboard/phone-preview";
-import { StoreAvatar } from "@/components/store/store-avatar";
 import { ProductView, type ViewStore } from "@/components/storefront/product-view";
-import { VerifiedBadge } from "@/components/storefront/verified-badge";
-import type { ProductType } from "@/lib/products";
+import { picturePath, pictureUrl } from "@/lib/picture";
+import { isEmptyRichText, type ProductType } from "@/lib/products";
+import { layoutRichText } from "@/lib/rich-text";
 import { storeColors } from "@/lib/theme";
+import { TONE_SIZE, toneOf } from "@/lib/tone";
 import type { LessonRow } from "../actions";
 import type { ExistingFile } from "./file-manager";
 
-export type PreviewStore = ViewStore & { bgColor: string };
+export type PreviewStore = ViewStore & { slug: string; bgColor: string };
 
 /** Le produit tel qu'il est en train d'être écrit. */
 export type ProductDraft = {
@@ -37,33 +38,63 @@ const VIDEO_STILL =
   '<svg viewBox="0 0 48 48" width="48" height="48" style="position:absolute;inset:0;margin:auto"><circle cx="24" cy="24" r="24" fill="#fff"/><path d="M19.5 15.5 33 24 19.5 32.5z" fill="#171717"/></svg>';
 const NO_DESCRIPTION = '<p style="color:var(--color-ink-muted)">Votre description s\'affichera ici.</p>';
 
+/** Teinte de la couverture, trouvée dans le navigateur comme elle le sera sur le serveur (lib/image-info.ts). */
+function useTone(url: string | null): string | undefined {
+  const [found, setFound] = useState<{ url: string; tone: string }>();
+
+  useEffect(() => {
+    if (!url) return;
+    let current = true;
+    const path = picturePath(url);
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = TONE_SIZE;
+      const c = canvas.getContext("2d");
+      if (!c || !current) return;
+      const side = Math.min(image.naturalWidth, image.naturalHeight);
+      c.fillStyle = "#fff";
+      c.fillRect(0, 0, TONE_SIZE, TONE_SIZE);
+      c.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, TONE_SIZE, TONE_SIZE);
+      try {
+        setFound({ url, tone: toneOf(c.getImageData(0, 0, TONE_SIZE, TONE_SIZE).data, 4) });
+      } catch {
+        // Image d'un autre site, illisible ici : l'en-tête reste clair.
+      }
+    };
+    image.src = path ? pictureUrl(path, 120, "webp") : url;
+    return () => {
+      current = false;
+    };
+  }, [url]);
+
+  return found && found.url === url ? found.tone : undefined;
+}
+
 /** Page produit de la boutique, remplie avec le brouillon. Rien n'y est cliquable. */
 function PreviewPage({ store, draft, part }: PreviewProps) {
   // La description peut être longue : on la redessine quand la frappe laisse un répit.
   const description = useDeferredValue(draft.description);
-  const descriptionHtml = useMemo(
+  const name = draft.name.trim();
+  const descriptionHtml = useMemo(() => {
+    if (isEmptyRichText(description)) return part === "description" ? NO_DESCRIPTION : "";
     // Les vidéos sont remplacées par une image fixe : sinon elles se rechargeraient à chaque lettre.
-    () => description.replace(/<iframe[^>]*>\s*<\/iframe>/gi, VIDEO_STILL) || (part === "description" ? NO_DESCRIPTION : ""),
-    [description, part],
-  );
+    return layoutRichText(description, { store, product: { name } }).replace(/<iframe[^>]*>\s*<\/iframe>/gi, VIDEO_STILL);
+  }, [description, part, store, name]);
+  const tone = useTone(draft.coverUrl);
   const validPromo = draft.promo != null && draft.base != null && draft.promo < draft.base;
 
   return (
     <div inert style={storeColors({ accentColor: store.accentColor, bgColor: draft.pageBg ?? store.bgColor })} className="min-h-full bg-[var(--sf-bg)] pb-5">
-      <div className="flex h-[54px] items-center gap-2.5 px-5 pt-1">
-        <StoreAvatar name={store.name} logoUrl={store.logoUrl} color={store.accentColor} size={30} />
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-[15px] font-bold tracking-[-0.01em]">{store.name}</span>
-          <VerifiedBadge size={16} className="shrink-0" />
-        </span>
-      </div>
       <ProductView
         store={store}
         product={{
           type: draft.type,
-          name: draft.name.trim() || "Nom du produit",
+          name: name || "Nom du produit",
           summary: draft.summary.trim() || null,
           coverUrl: draft.coverUrl,
+          look: { tone },
           base: draft.base,
           promo: validPromo ? draft.promo : null,
           currency: draft.currency,

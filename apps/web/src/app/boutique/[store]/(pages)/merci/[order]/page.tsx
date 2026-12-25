@@ -1,26 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
-import { ChevronDown, CircleAlert, Download, ExternalLink, KeyRound, MessageCircle } from "lucide-react";
+import { Fragment, Suspense, type ReactNode } from "react";
+import { ChevronDown, CircleAlert, Download, ExternalLink, KeyRound, MessageCircle, Star } from "lucide-react";
 import { PixelEvent } from "@/components/storefront/meta-pixel";
-import { fileIcon, StepNumber, StoreTile } from "@/components/storefront/parts";
+import { FileTile, StepNumber, StoreTile } from "@/components/storefront/parts";
 import { StatusIcon, StatusPanel, StatusText } from "@/components/storefront/payment-status";
 import { PendingOrder } from "@/components/storefront/pending-order";
 import { ProductCover } from "@/components/storefront/product-card";
 import { RetryPayment } from "@/components/storefront/retry-payment";
+import { ReviewBox, type MyReview } from "@/components/storefront/review-box";
 import { buttonClasses, DrawnCheck } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/share-buttons";
 import { api, ApiError } from "@/lib/api";
+import { storeDates, timeZoneFor } from "@/lib/dates";
 import { formatMoney, minorUnit } from "@/lib/format";
 import { storeUrl } from "@/lib/links";
-import { formatBytes, formatDuration, isEmptyRichText, PRODUCT_TYPES, type ProductType } from "@/lib/products";
+import { fileTitle, formatBytes, formatDuration, inFileOrder, isEmptyRichText, PRODUCT_TYPES, type ProductType } from "@/lib/products";
+import { layoutRichText } from "@/lib/rich-text";
 import { sanitizeRichText } from "@/lib/sanitize";
-import { getStorefront } from "@/lib/storefront";
-import { storeBasePath } from "@/lib/storefront-path";
+import { getStorefront, type PublicStore } from "@/lib/storefront";
+import { storeFromParam } from "@/lib/storefront-path";
 import { toEmbedUrl } from "@/lib/video";
 
 export const metadata: Metadata = { title: "Votre achat", robots: { index: false, follow: false } };
+
+/** Seule page de la boutique écrite à la demande : son contenu dépend du jeton de l'acheteur. */
+export const instant = false;
 
 type Status = {
   id: string;
@@ -48,6 +54,15 @@ type Purchase = {
 
 type Access = { number: number; email: string | null; name: string | null; products: Purchase[] };
 
+type OrderReviews = {
+  /** Les avis s'ouvrent 24 h après l'achat. */
+  open: boolean;
+  opensAt: string;
+  country: string | null;
+  author: string;
+  items: { productId: string; review: MyReview | null }[];
+};
+
 export default function ThankYouPage(props: PageProps<"/boutique/[store]/merci/[order]">) {
   return (
     <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-3.5 pt-2 sm:px-6 lg:gap-5 lg:pt-4">
@@ -59,12 +74,12 @@ export default function ThankYouPage(props: PageProps<"/boutique/[store]/merci/[
 }
 
 async function ThankYou({ params, searchParams }: PageProps<"/boutique/[store]/merci/[order]">) {
-  const [{ store: storeSlug, order: orderId }, sp] = await Promise.all([params, searchParams]);
+  const [{ store: param, order: orderId }, sp] = await Promise.all([params, searchParams]);
+  const { slug: storeSlug, base } = storeFromParam(param);
   const token = typeof sp.t === "string" ? sp.t : "";
   const front = await getStorefront(storeSlug);
   if (!front || !token) notFound();
   const { store } = front;
-  const base = await storeBasePath(storeSlug);
   const storeHref = base || "/";
   const q = `?t=${encodeURIComponent(token)}`;
 
@@ -89,7 +104,14 @@ async function ThankYou({ params, searchParams }: PageProps<"/boutique/[store]/m
     );
   }
 
-  const access = await api<Access>(`/checkout/orders/${encodeURIComponent(orderId)}/access${q}`);
+  const [access, reviews] = await Promise.all([
+    api<Access>(`/checkout/orders/${encodeURIComponent(orderId)}/access${q}`),
+    // Avis illisibles : l'achat s'affiche quand même.
+    api<{ reviews: OrderReviews | null }>(`/checkout/orders/${encodeURIComponent(orderId)}/reviews${q}`).then(
+      (r) => r.reviews,
+      () => null,
+    ),
+  ]);
   const firstName = access.name?.trim().split(/\s+/)[0];
 
   return (
@@ -104,9 +126,15 @@ async function ThankYou({ params, searchParams }: PageProps<"/boutique/[store]/m
         </p>
       </section>
 
-      {access.products.map((p) => (
-        <PurchaseCard key={p.id} product={p} fileHref={(id) => `${base}/merci/${orderId}/fichier/${id}${q}`} />
-      ))}
+      {access.products.map((p) => {
+        const item = reviews?.open ? reviews.items.find((i) => i.productId === p.id) : undefined;
+        return (
+          <Fragment key={p.id}>
+            <PurchaseCard store={store} product={p} fileHref={(id) => `${base}/merci/${orderId}/fichier/${id}${q}`} />
+            {reviews && item ? <ReviewBox orderId={orderId} token={token} productId={p.id} storeName={store.name} author={reviews.author} initial={item.review} /> : null}
+          </Fragment>
+        );
+      })}
 
       {/* Le seul moyen sûr de revenir : le lien de cette page. */}
       <section className="flex flex-col gap-3.5 rounded-card border border-line-strong bg-white p-[18px] sm:flex-row sm:items-center lg:p-5">
@@ -117,6 +145,13 @@ async function ThankYou({ params, searchParams }: PageProps<"/boutique/[store]/m
         </div>
         <CopyButton value={`${storeUrl(storeSlug)}/merci/${orderId}${q}`} label="Copier le lien" className="shrink-0" />
       </section>
+
+      {reviews && !reviews.open ? (
+        <p className="flex items-center justify-center gap-2 px-2 text-center text-[14.5px] text-balance text-ink-soft">
+          <Star aria-hidden className="size-[18px] shrink-0 fill-star text-star max-sm:hidden" strokeWidth={2} />
+          Vous pourrez donner votre avis ici, à partir {opening(reviews)}.
+        </p>
+      ) : null}
 
       <p className="flex flex-col items-center gap-x-5 text-[14.5px] text-ink-muted sm:flex-row sm:justify-center">
         <span>Commande n° {status.number}</span>
@@ -142,13 +177,20 @@ async function ThankYou({ params, searchParams }: PageProps<"/boutique/[store]/m
   );
 }
 
+/** « d'aujourd'hui à 18:05 », « de demain à 14:32 », à l'heure du pays de l'acheteur. */
+function opening({ opensAt, country }: OrderReviews) {
+  const dates = storeDates(timeZoneFor(country));
+  const today = dates.key(opensAt) === dates.key(Date.now());
+  return `${today ? "d'aujourd'hui" : "de demain"} à\u00a0${dates.hour(opensAt)}`;
+}
+
 /** Un produit acheté : ses fichiers ou ses leçons, puis le mot du vendeur. */
-function PurchaseCard({ product: p, fileHref }: { product: Purchase; fileHref: (fileId: string) => string }) {
+function PurchaseCard({ store, product: p, fileHref }: { store: PublicStore; product: Purchase; fileHref: (fileId: string) => string }) {
   const message = isEmptyRichText(p.instructions) ? null : p.instructions;
   return (
     <section aria-label={p.name} className="flex flex-col rounded-card border border-line-strong bg-white p-[18px] lg:rounded-panel lg:p-6">
       <div className="flex items-center gap-3.5">
-        <ProductCover type={p.type} url={p.coverUrl} className="size-16 rounded-[18px]" iconClassName="size-7" />
+        <ProductCover type={p.type} url={p.coverUrl} thumb eager className="size-16 rounded-[18px]" iconClassName="size-7" />
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className="line-clamp-2 text-lg leading-snug font-semibold tracking-[-0.025em] break-words">{p.name}</h2>
           <span className="text-sm text-ink-muted">{contents(p)}</span>
@@ -158,12 +200,12 @@ function PurchaseCard({ product: p, fileHref }: { product: Purchase; fileHref: (
       {p.type === "file" && p.files.length > 0 ? (
         <Block>
           <ul className="flex flex-col gap-2">
-            {p.files.map((f) => (
+            {inFileOrder(p.files, (f) => f.name).map((f) => (
               <li key={f.id}>
                 <a href={fileHref(f.id)} className="pressable flex items-center gap-3.5 rounded-[18px]">
-                  <StoreTile icon={fileIcon(f.mime)} />
+                  <FileTile name={f.name} mime={f.mime} />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="line-clamp-2 text-[15px] leading-snug font-medium wrap-anywhere">{f.name}</span>
+                    <span className="line-clamp-2 text-[15px] leading-snug font-medium wrap-anywhere">{fileTitle(f.name)}</span>
                     <span className="text-[13px] text-ink-muted">{formatBytes(f.size)}</span>
                   </span>
                   <span className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--store)] px-5 text-[15px] font-bold text-white max-sm:w-12 max-sm:px-0">
@@ -191,7 +233,7 @@ function PurchaseCard({ product: p, fileHref }: { product: Purchase; fileHref: (
         <Block title="Message du vendeur">
           {message ? (
             /<[a-z][\s\S]*>/i.test(message) ? (
-              <div className="rich-content" dangerouslySetInnerHTML={{ __html: sanitizeRichText(message) }} />
+              <div className="rich-content" dangerouslySetInnerHTML={{ __html: layoutRichText(sanitizeRichText(message), { store, product: p }) }} />
             ) : (
               <p className="text-base leading-relaxed break-words whitespace-pre-line">{message}</p>
             )

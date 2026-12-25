@@ -143,7 +143,7 @@ export default function DesignPage() {
               { value: "30", label: "30 jours" },
             ]}
           />
-          <NetworkRow size={44} className="gap-2.5" />
+          <NetworkRow size={44} />
         </Section>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">

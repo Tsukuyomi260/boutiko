@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowLeft, CircleAlert, ExternalLink, Lock, RotateCcw, ShieldCheck, Store, Zap } from "lucide-react";
 import { startCheckout, type Failure } from "@/app/boutique/actions";
 import { Button, buttonClasses, iconButtonClasses, LoadingDots } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormAlert } from "@/components/ui/form-alert";
 import type { BuyButtonStyle } from "@/lib/buy-button";
+import { buyerCountry } from "@/lib/buyer-country";
 import { cn } from "@/lib/cn";
 import { formatMoney, minorUnit } from "@/lib/format";
 import { CARD, CARD_ENABLED, findNetwork, PAY_COUNTRIES, payCountry, PREPAY_OTP } from "@/lib/payment-networks";
@@ -29,11 +30,13 @@ type CheckoutProps = {
   product: CheckoutProduct;
   /** Préfixe des liens de la boutique (« » sur le sous-domaine). */
   basePath: string;
-  /** Pays proposé à l'arrivée. */
-  country: string | null;
+  /** Pays proposé quand on ne connaît pas celui de l'acheteur. */
+  storeCountry: string | null;
 };
 
+/** Pays et opérateur restent vides tant que l'acheteur n'a rien choisi : on lui en propose. */
 type Buyer = { name: string; email: string; country: string; network: string; phone: string };
+const NEW_BUYER: Buyer = { name: "", email: "", country: "", network: "", phone: "" };
 type Errors = Partial<Record<"name" | "email" | "network" | "phone" | "otp", string>>;
 /** waiting : demande sur le téléphone · redirect : page de paiement externe · paid : ouverture de l'achat. */
 type Step = "form" | "waiting" | "redirect" | "paid" | "failed";
@@ -46,6 +49,7 @@ const BUYER_KEY = "boutiko:buyer";
 /** Paiement en attente : retrouvé si le téléphone recharge la page pendant la validation. */
 const pendingKey = (productId: string) => `boutiko:paiement:${productId}`;
 const PENDING_MS = 10 * 60_000;
+const keepPending = (productId: string, order: OrderRef, asked: number) => write(() => sessionStorage, pendingKey(productId), { ...order, asked, at: Date.now() });
 
 /** Un seul opérateur dans le pays : inutile de le faire choisir. */
 const onlyNetwork = (country: string) => {
@@ -53,16 +57,19 @@ const onlyNetwork = (country: string) => {
   return networks.length === 1 ? networks[0].code : "";
 };
 
-export function Checkout({ store, product, basePath, country: defaultCountry }: CheckoutProps) {
+const noUpdates = () => () => {};
+
+export function Checkout({ store, product, basePath, storeCountry }: CheckoutProps) {
   const router = useRouter();
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
   const [step, setStep] = useState<Step>("form");
-  const [buyer, setBuyer] = useState<Buyer>(() => {
-    const { code } = payCountry(defaultCountry);
-    return { name: "", email: "", country: code, network: onlyNetwork(code), phone: "" };
-  });
+  const [typed, setBuyer] = useState(NEW_BUYER);
+  // La page est la même pour tous : le pays de la connexion n'est connu qu'une fois affichée.
+  const here = useSyncExternalStore(noUpdates, buyerCountry, () => null);
+  const country = typed.country || payCountry(here ?? storeCountry).code;
+  const buyer: Buyer = { ...typed, country, network: typed.network || onlyNetwork(country) };
   const [otp, setOtp] = useState("");
   /** Code Orange Money : demandé seulement si le prestataire l'a exigé (motif « otp_required »). */
   const [needOtp, setNeedOtp] = useState(false);
@@ -106,15 +113,15 @@ export function Checkout({ store, product, basePath, country: defaultCountry }: 
     if (restored.current) return;
     restored.current = true;
     const saved = read<Partial<Buyer>>(() => localStorage, BUYER_KEY);
-    const country = PAY_COUNTRIES.find((c) => c.code === saved?.country);
+    const known = PAY_COUNTRIES.find((c) => c.code === saved?.country);
     /* eslint-disable react-hooks/set-state-in-effect -- lecture unique au montage */
     if (saved)
       setBuyer((b) => ({
         name: saved.name || b.name,
         email: saved.email || b.email,
         phone: saved.phone || b.phone,
-        country: country?.code ?? b.country,
-        network: country ? (country.networks.find((n) => n.code === saved.network)?.code ?? onlyNetwork(country.code)) : b.network,
+        country: known?.code ?? b.country,
+        network: known?.networks.find((n) => n.code === saved.network)?.code ?? b.network,
       }));
     const pending = read<OrderRef & { at: number; asked: number }>(() => sessionStorage, pendingKey(product.id));
     if (pending && Date.now() - pending.at < PENDING_MS) {
@@ -237,7 +244,7 @@ export function Checkout({ store, product, basePath, country: defaultCountry }: 
       window.location.assign(res.redirectUrl);
       return;
     }
-    write(() => sessionStorage, pendingKey(product.id), { ...created, asked: due, at: Date.now() });
+    keepPending(product.id, created, due);
     setStep("waiting");
   }
 
@@ -321,7 +328,7 @@ export function Checkout({ store, product, basePath, country: defaultCountry }: 
 
             {free ? null : (
               <Part title="Moyen de paiement">
-                <CountryPicker value={buyer.country} onChange={(country) => edit({ country, network: onlyNetwork(country) })} />
+                <CountryPicker value={buyer.country} onChange={(code) => edit({ country: code, network: "" })} />
                 <NetworkPicker
                   label="Opérateur"
                   // Carte bancaire masquée : aucun prestataire ne l'encaisse pour l'instant (voir CARD_ENABLED).

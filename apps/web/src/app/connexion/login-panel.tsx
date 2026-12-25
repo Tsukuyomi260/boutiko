@@ -46,7 +46,7 @@ export function LoginIntro() {
           <path d="M334 14 372 92H316z" fill="#048263" />
           <path d="M36 0H322c17 0 29 14 26 30L337 92H21L10 30C7 14 19 0 36 0z" className="fill-brand-deep" />
         </svg>
-        <NetworkRow size={40} className="absolute inset-x-0 bottom-[22px] justify-center gap-2" />
+        <NetworkRow size={40} className="absolute inset-x-0 bottom-[22px] justify-center" />
       </div>
     </div>
   );

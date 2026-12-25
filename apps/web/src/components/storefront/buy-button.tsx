@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import type { BuyButtonStyle } from "@/lib/buy-button";
-import { cn } from "@/lib/cn";
 
-type Common = { anim: BuyButtonStyle; children: ReactNode; className?: string; icon?: ReactNode; hideArrow?: boolean };
+/** `size` : hauteur, largeur, marges et taille du texte. */
+type Common = { anim: BuyButtonStyle; children: ReactNode; size?: string; icon?: ReactNode; hideArrow?: boolean };
 
 /**
  * Bouton d'achat aux couleurs de la boutique, avec l'animation choisie par le vendeur.
@@ -23,10 +23,8 @@ export function BuyButton(props: Common & ({ href: string } | { type: "submit" |
     timer.current = setTimeout(() => setGo(false), 700);
   };
 
-  const cls = cn(
-    "buy-btn pressable flex h-14 w-full items-center justify-center gap-2.5 rounded-full px-6 text-[16.5px] font-bold text-white transition-[filter] hover:brightness-110 disabled:opacity-90",
-    props.className,
-  );
+  // Sans `cn` : sa bibliothèque pèserait sur chaque page de vente.
+  const cls = `buy-btn pressable flex items-center justify-center gap-2.5 rounded-full font-bold text-white transition-[filter] hover:brightness-110 disabled:opacity-90 ${props.size ?? "h-14 w-full px-6 text-[16.5px]"}`;
   const content = (
     <>
       {props.icon}
@@ -38,7 +36,8 @@ export function BuyButton(props: Common & ({ href: string } | { type: "submit" |
 
   if ("href" in props) {
     return (
-      <Link href={props.href} className={cls} onClick={launch} {...shared}>
+      // Page de paiement chargée d'avance : elle s'ouvre au toucher, même si le réseau faiblit.
+      <Link href={props.href} prefetch className={cls} onClick={launch} {...shared}>
         {content}
       </Link>
     );

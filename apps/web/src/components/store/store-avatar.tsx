@@ -1,3 +1,4 @@
+import { Picture } from "@/components/ui/picture";
 import { cn } from "@/lib/cn";
 import { initials } from "@/lib/slug";
 
@@ -15,16 +16,9 @@ export function StoreAvatar({ name, logoUrl, color = "#171717", size = 44, class
   const radius = Math.round(size * 0.33);
   if (logoUrl) {
     return (
-      // Image déjà réduite à l'envoi : pas besoin de next/image ici.
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={logoUrl}
-        alt=""
-        width={size}
-        height={size}
-        className={cn("shrink-0 border border-line-strong object-cover", className)}
-        style={{ width: size, height: size, borderRadius: radius }}
-      />
+      <span className={cn("block shrink-0 overflow-hidden border border-line-strong bg-white", className)} style={{ width: size, height: size, borderRadius: radius }}>
+        <Picture src={logoUrl} alt="" widths={size > 60 ? [240] : [120]} eager className="size-full object-cover" />
+      </span>
     );
   }
   return (

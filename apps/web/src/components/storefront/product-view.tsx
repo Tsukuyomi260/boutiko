@@ -1,25 +1,26 @@
-import {
-  CalendarCheck,
-  ChevronRight,
-  Download,
-  FileText,
-  PlayCircle,
-  ShieldCheck,
-  UserRoundCheck,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+import { ChevronRight, CalendarCheck, FileText, PlayCircle, Plus, ShieldCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { StoreAvatar } from "@/components/store/store-avatar";
+import { Amount } from "@/components/ui/amount";
+import { Picture } from "@/components/ui/picture";
 import type { BuyButtonStyle } from "@/lib/buy-button";
 import { cn } from "@/lib/cn";
-import { formatBytes, formatDuration, isEmptyRichText, PRODUCT_TYPES, type ProductType } from "@/lib/products";
+import { formatMoneyShort, plural } from "@/lib/format";
+import type { CoverLook } from "@/lib/image-info";
+import { COVER_SIZES, LARGE_WIDTHS } from "@/lib/picture";
+import { discountPercent, fileKind, fileTitle, formatBytes, formatDuration, inFileOrder, isEmptyRichText, type ProductType } from "@/lib/products";
+import type { Reviews } from "@/lib/reviews";
+import { isCaps } from "@/lib/rich-text";
 import type { ProductOutline } from "@/lib/storefront";
 import { BuyButton } from "./buy-button";
 import { NetworkRow } from "./network-logo";
-import { fileIcon, StepNumber, StoreTile } from "./parts";
+import { FileTile, Rows, StepNumber } from "./parts";
 import { Price } from "./price";
+import { ProductCover } from "./product-card";
+import { RatingLink, ReviewsBlock } from "./reviews";
+import { SoftLinks } from "./soft-links";
+import { StoreHeader } from "./store-header";
 import { VerifiedBadge } from "./verified-badge";
 
 const TYPE_ICONS: Record<ProductType, LucideIcon> = { file: FileText, course: PlayCircle, service: CalendarCheck };
@@ -31,11 +32,13 @@ export type ViewProduct = {
   name: string;
   summary: string | null;
   coverUrl: string | null;
+  /** Teinte et image floue de la couverture. Sans elles, l'en-tête reste clair. */
+  look: Partial<CoverLook> | null;
   /** null : le vendeur n'a pas encore saisi de prix (aperçu). */
   base: number | null;
   promo: number | null;
   currency: string;
-  /** HTML déjà nettoyé. */
+  /** HTML nettoyé et mis en page (lib/rich-text.ts). */
   descriptionHtml: string;
   outline: ProductOutline;
 };
@@ -46,178 +49,215 @@ type ProductViewProps = {
   /** Adresse du paiement. Absente dans l'aperçu du vendeur : les boutons ne mènent nulle part. */
   buyHref?: string;
   storeHref?: string;
+  /** Avis des acheteurs. Absents dans l'aperçu du vendeur. */
+  reviews?: Reviews;
   coverClassName?: string;
 };
 
 /**
- * Page de vente d'un produit : la même dans la boutique publique et dans l'aperçu du vendeur.
- * Les tailles suivent la largeur du conteneur (`@…`), pas celle de l'écran : dans un cadre de
- * téléphone, elle s'affiche comme sur un téléphone.
+ * Page de vente d'un produit, en-tête compris : la même dans la boutique publique et dans l'aperçu
+ * du vendeur. Les tailles suivent la largeur du conteneur (`@…`), pas celle de l'écran : dans un
+ * cadre de téléphone, elle s'affiche comme sur un téléphone.
  */
-export function ProductView({ store, product, buyHref, storeHref, coverClassName }: ProductViewProps) {
-  const Icon = TYPE_ICONS[product.type];
-  const price = (size: "md" | "lg") =>
-    product.base == null ? (
-      <span aria-hidden className="h-8 w-36 rounded-full bg-black/6" />
-    ) : (
-      <Price base={product.base} promo={product.promo} currency={product.currency} size={size} discount={size === "lg"} className="justify-center" />
-    );
+export function ProductView({ store, product, buyHref, storeHref, reviews, coverClassName }: ProductViewProps) {
+  const rated = reviews && reviews.count > 0 ? reviews : null;
+  const { tone } = product.look ?? {};
+  const buy = <Buy href={buyHref} anim={store.buyButtonStyle} free={(product.promo ?? product.base) === 0} />;
 
   return (
-    <div className="@container">
-      <article className="mx-auto grid w-full max-w-[1128px] grid-cols-1 px-3.5 @4xl:grid-cols-[minmax(0,1fr)_400px] @4xl:gap-x-9 @4xl:px-6 @4xl:pt-2">
-        <div className={cn("aspect-square w-full overflow-hidden rounded-card bg-[var(--store-tint)] motion-safe:animate-fade-in @4xl:col-start-1 @4xl:rounded-panel", coverClassName)}>
-          {product.coverUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={product.coverUrl} alt={product.name} fetchPriority="high" className="size-full object-cover" />
-          ) : (
-            <span className="flex size-full items-center justify-center text-[var(--store)]">
-              <Icon aria-hidden className="size-16 @max-xs:size-12" strokeWidth={1.3} />
-            </span>
-          )}
-        </div>
+    <div className="@container" style={tone ? ({ "--tone": tone } as CSSProperties) : undefined}>
+      <StoreHeader store={store} href={storeHref} tinted={Boolean(tone)} />
+      <article className="mx-auto grid w-full max-w-[1128px] grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_408px] @4xl:gap-x-11 @4xl:px-6">
+        <Cover product={product} className={coverClassName} />
 
         {/* Achat : sous l'image sur téléphone, colonne qui suit le défilement sur ordinateur. */}
-        <div className="flex flex-col gap-6 pt-4 @4xl:sticky @4xl:top-6 @4xl:col-start-2 @4xl:row-span-6 @4xl:row-start-1 @4xl:self-start @4xl:rounded-panel @4xl:border @4xl:border-line-strong @4xl:bg-white @4xl:p-7">
-          <div className="flex flex-col items-center gap-2.5 text-center">
-            <span className="inline-flex h-[30px] items-center gap-1.5 rounded-full bg-black/4 pr-3 pl-2.5 text-[13px] font-semibold text-ink-soft @max-xs:h-[27px] @max-xs:text-[12.5px]">
-              <Icon aria-hidden className="size-[15px]" strokeWidth={2} />
-              {PRODUCT_TYPES[product.type].label}
-            </span>
-            <h1 className="w-full text-[28px] leading-[1.16] font-bold tracking-[-0.035em] text-balance break-words @max-xs:text-[21px] @4xl:text-[31px]">{product.name}</h1>
-            {product.summary ? (
-              <p className="w-full max-w-[420px] text-base leading-relaxed text-pretty break-words text-ink-soft @max-xs:text-[13.5px] @max-xs:leading-normal">{product.summary}</p>
-            ) : null}
-            {price("lg")}
-            <Buy href={buyHref} anim={store.buyButtonStyle} className="mt-1.5 @max-xs:mt-0.5 @max-xs:h-[52px] @max-xs:text-[15.5px]" />
-            <div role="img" aria-label="Paiement par Mobile Money : Orange, MTN, Moov, Airtel, M-Pesa, Mixx" className="pt-1.5">
-              <NetworkRow size={34} className="gap-2" />
-            </div>
+        <div className="flex flex-col px-5 pt-5 @max-xs:px-4 @max-xs:pt-4 @4xl:sticky @4xl:top-6 @4xl:col-start-2 @4xl:row-span-9 @4xl:row-start-1 @4xl:self-start @4xl:rounded-panel @4xl:border @4xl:border-line-strong @4xl:bg-white @4xl:p-8">
+          <p className="text-[13px] font-semibold text-ink-muted @max-xs:text-xs">{essentials(product)}</p>
+          <h1 className={cn("mt-2 font-bold text-balance break-words", titleSize(product.name))}>{product.name}</h1>
+          {rated ? <RatingLink rating={rated} className="mt-1 -mb-1 -ml-2 self-start" /> : null}
+          {product.summary ? <p className="mt-3 text-base leading-[1.6] text-pretty break-words text-ink-soft @max-xs:text-[13.5px]">{product.summary}</p> : null}
+          {product.base == null ? (
+            <span aria-hidden className="mt-5 h-9 w-40 rounded-full bg-black/6" />
+          ) : (
+            <Price base={product.base} promo={product.promo} currency={product.currency} size="lg" className="mt-5" />
+          )}
+          <div className="mt-5 flex">{buy}</div>
+          <div className="mt-4 flex items-center justify-between gap-3">
+            <span className="text-[13px] text-ink-muted @max-xs:hidden">Payez avec</span>
+            <NetworkRow size={29} />
           </div>
-
-          <ul className="grid grid-cols-3 gap-2 rounded-card border border-line-strong bg-white px-2 py-4 @4xl:rounded-none @4xl:border-0 @4xl:border-t @4xl:px-0 @4xl:pt-6 @4xl:pb-0">
-            <Trust icon={ShieldCheck} label="Paiement sécurisé" />
-            <Trust icon={Zap} label={product.type === "file" ? "Téléchargement immédiat" : product.type === "course" ? "Accès immédiat" : "Instructions immédiates"} />
-            <Trust icon={UserRoundCheck} label="Sans inscription" />
-          </ul>
+          <dl className="mt-6 grid grid-cols-3 border-y border-black/8">
+            <Fact label="Accès">Immédiat</Fact>
+            <Fact label="Paiement">Unique</Fact>
+            <Fact label="Inscription">Aucune</Fact>
+          </dl>
         </div>
 
-        <Included type={product.type} outline={product.outline} />
-
         {isEmptyRichText(product.descriptionHtml) ? null : (
-          <section aria-label="Description" data-part="description" className="pt-9 @4xl:col-start-1 @4xl:pt-11">
-            <div className="rich-content" dangerouslySetInnerHTML={{ __html: product.descriptionHtml }} />
+          <section aria-label="Description" data-part="description" className="px-5 pt-11 @max-xs:px-4 @4xl:col-start-1 @4xl:px-0 @4xl:pt-14">
+            <SoftLinks>
+              <div className="rich-content" dangerouslySetInnerHTML={{ __html: product.descriptionHtml }} />
+            </SoftLinks>
           </section>
         )}
 
-        {/* Rappel en fin de lecture */}
-        <section aria-label="Acheter" className="mt-9 flex flex-col items-center gap-3 rounded-panel bg-[var(--store-tint)] px-5 py-7 text-center @4xl:col-start-1 @4xl:mt-11 @4xl:py-9">
-          <strong className="max-w-[460px] text-[19px] leading-snug font-semibold tracking-[-0.025em] text-balance break-words @max-xs:text-[17px]">{product.name}</strong>
-          {price("md")}
-          <Buy href={buyHref} anim={store.buyButtonStyle} className="mt-1 @lg:max-w-[340px]" />
-        </section>
+        <Included type={product.type} outline={product.outline} />
 
+        {rated ? (
+          <Section
+            id="avis"
+            title="Avis des acheteurs"
+            note={
+              <>
+                <ShieldCheck aria-hidden className="size-4 shrink-0" strokeWidth={2} />
+                Achats vérifiés
+              </>
+            }
+          >
+            <ReviewsBlock reviews={rated} storeName={store.name} />
+          </Section>
+        ) : null}
+
+        {product.base == null ? null : <Offer product={product} base={product.base} buy={buy} />}
+
+        <Questions product={product} />
         <SellerRow store={store} href={storeHref} />
       </article>
     </div>
   );
 }
 
-function Buy({ href, anim, className }: { href?: string; anim: BuyButtonStyle; className?: string }) {
+/** Pleine largeur sur téléphone, collée à l'en-tête ; grande carte arrondie sur ordinateur. */
+function Cover({ product, className }: { product: ViewProduct; className?: string }) {
+  const { coverUrl, look } = product;
+  const Icon = TYPE_ICONS[product.type];
+  if (!coverUrl)
+    return (
+      <div className={cn("mx-3.5 flex aspect-square items-center justify-center rounded-card bg-[var(--store-tint)] text-[var(--store)] @4xl:col-start-1 @4xl:mx-0 @4xl:rounded-panel", className)}>
+        <Icon aria-hidden className="size-16 @max-xs:size-12" strokeWidth={1.3} />
+      </div>
+    );
+  return (
+    <div
+      className={cn("aspect-square w-full overflow-hidden rounded-b-[28px] bg-black/4 bg-cover bg-center @4xl:col-start-1 @4xl:rounded-panel", className)}
+      // En attendant l'image : elle-même, minuscule et floue.
+      style={{ backgroundColor: look?.tone, backgroundImage: look?.blur ? `url(${look.blur})` : undefined }}
+    >
+      <Picture src={coverUrl} alt={product.name} widths={LARGE_WIDTHS} sizes={COVER_SIZES} eager className="size-full object-cover" />
+    </div>
+  );
+}
+
+/** Un nom court s'affiche en très grand ; long, surtout en majuscules, il se calme. */
+function titleSize(name: string): string {
+  if (isCaps(name) && name.length > 30) return "text-[25px] leading-[1.17] tracking-[-0.022em] @max-xs:text-[19px] @4xl:text-[28px]";
+  if (name.length > 64) return "text-[26px] leading-[1.14] tracking-[-0.036em] @max-xs:text-[20px] @4xl:text-[30px]";
+  return "text-[31px] leading-[1.08] tracking-[-0.042em] @max-xs:text-[23px] @4xl:text-[36px]";
+}
+
+/** « PDF · 2,9 Mo · Téléchargement immédiat » : ce qu'on achète, en une ligne. */
+function essentials({ type, outline }: ViewProduct): string {
+  const line = (...parts: (string | null)[]) => parts.filter(Boolean).join("\u00a0· ");
+  if (type === "service") return line("Service", "Instructions immédiates");
+  if (type === "course") {
+    const lessons = outline.modules.flatMap((m) => m.lessons);
+    const seconds = lessons.reduce((sum, l) => sum + (l.duration ?? 0), 0);
+    return line("Formation", lessons.length > 0 ? plural(lessons.length, "leçon") : null, seconds > 0 ? formatDuration(seconds) : null, "Accès immédiat");
+  }
+  const { files } = outline;
+  const bytes = files.reduce((sum, f) => sum + Number(f.size || 0), 0);
+  const what = files.length > 1 ? `${files.length} fichiers` : files.length === 1 ? (fileKind(files[0].name, files[0].mime) ?? "1 fichier") : "Fichier";
+  return line(what, bytes > 0 ? formatBytes(bytes) : null, "Téléchargement immédiat");
+}
+
+function Buy({ href, anim, free }: { href?: string; anim: BuyButtonStyle; free: boolean }) {
+  const label = free ? "Recevoir gratuitement" : "Acheter maintenant";
+  const size = "h-[58px] w-full px-6 text-[17px] @max-xs:h-[52px] @max-xs:text-[15.5px]";
   // Tant qu'un de ces boutons est à l'écran, la barre d'achat du téléphone reste cachée (voir BuyBar).
   return (
-    <div data-hide-buy-bar className="flex w-full justify-center">
+    <div data-hide-buy-bar className="flex w-full">
       {href ? (
-        <BuyButton href={href} anim={anim} className={className}>
-          Acheter maintenant
+        <BuyButton href={href} anim={anim} size={size}>
+          {label}
         </BuyButton>
       ) : (
-        <BuyButton type="button" anim={anim} className={className}>
-          Acheter maintenant
+        <BuyButton type="button" anim={anim} size={size}>
+          {label}
         </BuyButton>
       )}
     </div>
   );
 }
 
-function Trust({ icon, label }: { icon: LucideIcon; label: string }) {
+function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <li className="flex flex-col items-center gap-2 text-center">
-      <StoreTile icon={icon} />
-      <span className="max-w-[108px] text-[13px] leading-snug font-semibold text-balance text-ink-soft @max-xs:text-xs">{label}</span>
-    </li>
+    <div className="border-black/8 py-3.5 not-first:border-l not-first:pl-4 @max-xs:not-first:pl-3">
+      <dt className="text-[13px] text-ink-muted @max-xs:text-[11px]">{label}</dt>
+      <dd className="text-[15.5px] font-semibold tracking-[-0.022em] @max-xs:text-[13px]">{children}</dd>
+    </div>
   );
 }
 
-function SellerRow({ store, href }: { store: ViewStore; href?: string }) {
-  const content = (
-    <>
-      <StoreAvatar name={store.name} logoUrl={store.logoUrl} color={store.accentColor} size={48} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[13px] text-ink-muted">Vendu par</span>
-        <span className="flex min-w-0 items-center gap-1.5">
-          <strong className="truncate text-base font-semibold tracking-[-0.02em]">{store.name}</strong>
-          <VerifiedBadge size={17} className="shrink-0" />
-        </span>
-      </span>
-      <ChevronRight aria-hidden className="size-5 shrink-0 text-ink-muted" strokeWidth={2} />
-    </>
-  );
-  const cls = "mt-3 flex items-center gap-3.5 rounded-card border border-line-strong bg-white p-3.5 @4xl:col-start-1 @4xl:mt-4 @4xl:p-4";
-  return href ? (
-    <Link href={href} className={cn(cls, "pressable hover:border-field")}>
-      {content}
-    </Link>
-  ) : (
-    <div className={cls}>{content}</div>
+/** Loin de l'écran, une partie de la page n'est pas calculée : le haut s'affiche plus tôt. */
+const LATER = "[contain-intrinsic-size:auto_480px] [content-visibility:auto]";
+
+type SectionProps = { title: string; note?: ReactNode; children: ReactNode; id?: string; "data-part"?: string };
+
+/** Partie de la page : un grand titre, une précision à droite, un contenu. */
+function Section({ title, note, children, ...props }: SectionProps) {
+  return (
+    <section aria-label={title} className={cn(LATER, "flex flex-col gap-5 px-5 pt-14 @max-xs:px-4 @max-xs:pt-10 @4xl:col-start-1 @4xl:px-0 @4xl:pt-[72px]")} {...props}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+        <h2 className="text-[26px] leading-[1.15] font-bold tracking-[-0.038em] @max-xs:text-xl @4xl:text-[30px]">{title}</h2>
+        {note ? <span className="flex items-center gap-1.5 text-[14.5px] text-ink-muted">{note}</span> : null}
+      </div>
+      {children}
+    </section>
   );
 }
+
+const CARD = "rounded-card border border-line-strong bg-white";
 
 /* ─── Ce que l'acheteur reçoit ─────────────────────────────────────────── */
 
-/** Au-delà, la suite se déplie : la description ne doit pas être repoussée trop bas. */
-const VISIBLE_ROWS = 6;
+const SERVICE_STEPS = ["Vous payez en toute sécurité.", "Vous recevez aussitôt les instructions du vendeur.", "Vous convenez ensemble de la suite."];
 
 function Included({ type, outline }: { type: ProductType; outline: ProductOutline }) {
   if (type === "service")
     return (
-      <Part title="Comment ça se passe">
-        <ol className="flex flex-col gap-4">
-          {["Vous payez en toute sécurité.", "Vous recevez aussitôt les instructions du vendeur.", "Vous convenez ensemble de la suite."].map((step, i) => (
-            <li key={i} className="flex items-center gap-3.5 text-[15px] font-medium">
+      <Section data-part="included" title="Comment ça se passe">
+        <ol className={cn(CARD, "flex flex-col gap-4 p-[18px]")}>
+          {SERVICE_STEPS.map((step, i) => (
+            <li key={i} className="flex items-center gap-3.5 text-[15.5px] font-medium">
               <StepNumber n={i + 1} />
               {step}
             </li>
           ))}
         </ol>
-      </Part>
+      </Section>
     );
 
   if (type === "file") {
-    if (outline.files.length === 0) return null;
-    const total = outline.files.reduce((sum, f) => sum + Number(f.size || 0), 0);
+    const files = inFileOrder(outline.files, (f) => f.name);
+    if (files.length === 0) return null;
     return (
-      <Part
-        title="Ce que vous recevez"
-        note={
-          <>
-            <Download aria-hidden className="size-4 shrink-0" strokeWidth={2} />
-            {outline.files.length > 1 ? `${outline.files.length} fichiers` : "1 fichier"}
-            {total > 0 ? `, ${formatBytes(total)}` : ""}
-          </>
-        }
-      >
-        <Rows
-          more={(n) => (n > 1 ? `Voir les ${n} autres fichiers` : "Voir l'autre fichier")}
-          rows={outline.files.map((f, i) => (
-            <li key={i} className="flex min-h-11 items-center gap-3.5">
-              <StoreTile icon={fileIcon(f.mime)} />
-              <span className="line-clamp-2 min-w-0 flex-1 text-[15px] font-medium wrap-anywhere">{f.name}</span>
-              {f.size ? <span className="shrink-0 text-[13px] text-ink-muted">{formatBytes(Number(f.size))}</span> : null}
-            </li>
-          ))}
-        />
-      </Part>
+      <Section data-part="included" title="Ce que vous recevez" note={files.length > 1 ? `${files.length} fichiers` : undefined}>
+        <div className={cn(CARD, "p-[18px] @max-xs:p-3.5")}>
+          <Rows
+            className="gap-4"
+            more={(n) => (n > 1 ? `Voir les ${n} autres fichiers` : "Voir l'autre fichier")}
+            rows={files.map((f, i) => (
+              <li key={i} className="flex items-center gap-3.5">
+                <FileTile name={f.name} mime={f.mime} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="line-clamp-2 text-[15.5px] leading-snug font-semibold tracking-[-0.012em] wrap-anywhere">{fileTitle(f.name)}</span>
+                  {f.size ? <span className="text-[13.5px] text-ink-muted">{formatBytes(Number(f.size))}</span> : null}
+                </span>
+              </li>
+            ))}
+          />
+        </div>
+      </Section>
     );
   }
 
@@ -226,61 +266,127 @@ function Included({ type, outline }: { type: ProductType; outline: ProductOutlin
   const seconds = lessons.reduce((sum, l) => sum + (l.duration ?? 0), 0);
   const showModules = outline.modules.length > 1;
   return (
-    <Part
-      title="Programme de la formation"
-      note={
-        <>
-          <PlayCircle aria-hidden className="size-4 shrink-0" strokeWidth={2} />
-          {lessons.length > 1 ? `${lessons.length} leçons` : "1 leçon"}
-          {seconds > 0 ? `, ${formatDuration(seconds)}` : ""}
-        </>
-      }
-    >
-      <Rows
-        more={(n) => (n > 1 ? `Voir les ${n} autres leçons` : "Voir l'autre leçon")}
-        rows={lessons.map((l, i) => (
-          <li key={i} className="flex flex-col gap-3">
-            {showModules && l.module !== lessons[i - 1]?.module ? <span className="pt-1 text-sm font-semibold text-ink-muted">{l.module}</span> : null}
-            <span className="flex min-h-9 items-center gap-3.5">
-              <StepNumber n={i + 1} />
-              <span className="min-w-0 flex-1 text-[15px] font-medium break-words">{l.title}</span>
-              {l.preview ? <span className="shrink-0 rounded-full bg-accent px-2 text-xs leading-[22px] font-bold text-accent-ink">Aperçu</span> : null}
-              {l.duration ? <span className="shrink-0 text-[13px] text-ink-muted">{formatDuration(l.duration)}</span> : null}
-            </span>
-          </li>
-        ))}
-      />
-    </Part>
+    <Section data-part="included" title="Le programme" note={[plural(lessons.length, "leçon"), seconds > 0 ? formatDuration(seconds) : ""].filter(Boolean).join("\u00a0· ")}>
+      <div className={cn(CARD, "p-[18px] @max-xs:p-3.5")}>
+        <Rows
+          more={(n) => (n > 1 ? `Voir les ${n} autres leçons` : "Voir l'autre leçon")}
+          rows={lessons.map((l, i) => (
+            <li key={i} className="flex flex-col gap-3">
+              {showModules && l.module !== lessons[i - 1]?.module ? <span className="pt-1 text-sm font-semibold text-ink-muted">{l.module}</span> : null}
+              <span className="flex min-h-9 items-center gap-3.5">
+                <StepNumber n={i + 1} />
+                <span className="min-w-0 flex-1 text-[15.5px] leading-snug font-medium break-words">{l.title}</span>
+                {l.preview ? <span className="shrink-0 rounded-full bg-accent px-2 text-xs leading-[22px] font-bold text-accent-ink">Aperçu</span> : null}
+                {l.duration ? <span className="shrink-0 text-[13.5px] text-ink-muted">{formatDuration(l.duration)}</span> : null}
+              </span>
+            </li>
+          ))}
+        />
+      </div>
+    </Section>
   );
 }
 
-function Part({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
+/* ─── Fin de lecture : l'offre, les questions, le vendeur ──────────────── */
+
+/** Le calcul du prix, noir sur blanc, et le bouton. Rien que les prix saisis par le vendeur. */
+function Offer({ product, base, buy }: { product: ViewProduct; base: number; buy: ReactNode }) {
+  const { currency } = product;
+  const promo = product.promo != null && product.promo < base ? product.promo : null;
+  const due = promo ?? base;
   return (
-    <section aria-label={title} data-part="included" className="mt-3 flex flex-col gap-4 rounded-card border border-line-strong bg-white p-[18px] @max-xs:p-4 @4xl:col-start-1 @4xl:mt-6 @4xl:rounded-panel @4xl:p-7">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h2 className="text-lg font-semibold tracking-[-0.025em] @4xl:text-xl">{title}</h2>
-        {note ? <span className="flex items-center gap-1.5 text-sm text-ink-muted">{note}</span> : null}
+    <section aria-label="Votre commande" className={cn(LATER, "px-5 pt-14 @max-xs:px-4 @max-xs:pt-10 @4xl:col-start-1 @4xl:px-0 @4xl:pt-[72px]")}>
+      <div className="flex flex-col rounded-panel border border-line-strong bg-white p-5 @max-xs:p-3.5 @4xl:p-8">
+        <div className="flex items-center gap-4">
+          <ProductCover type={product.type} url={product.coverUrl} thumb className="size-[76px] rounded-[20px] @max-xs:size-14 @max-xs:rounded-[16px]" iconClassName="size-7" />
+          <strong className="line-clamp-3 min-w-0 text-[17px] leading-snug font-semibold tracking-[-0.022em] break-words @max-xs:text-sm @4xl:text-xl">{product.name}</strong>
+        </div>
+        <dl className="mt-5 flex flex-col gap-2.5 border-t border-line pt-4 text-[15.5px] @max-xs:text-[13.5px]">
+          {promo != null ? (
+            <>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-ink-soft">Prix normal</dt>
+                <dd className="line-through">{formatMoneyShort(base, currency)}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3 font-semibold text-success">
+                <dt>Réduction de {discountPercent(base, promo)}&nbsp;%</dt>
+                <dd>−{formatMoneyShort(base - promo, currency)}</dd>
+              </div>
+            </>
+          ) : null}
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="font-semibold">À payer</dt>
+            <dd className="text-[28px] leading-tight font-bold tracking-[-0.042em] @max-xs:text-[21px]">{due ? <Amount value={due} currency={currency} /> : "Gratuit"}</dd>
+          </div>
+        </dl>
+        <div className="mt-4 flex">{buy}</div>
       </div>
-      {children}
     </section>
   );
 }
 
-function Rows({ rows, more }: { rows: ReactNode[]; more: (n: number) => string }) {
-  // Un seul élément en trop : autant l'afficher.
-  const cut = rows.length > VISIBLE_ROWS + 1 ? VISIBLE_ROWS : rows.length;
-  const rest = rows.slice(cut);
+/** Formats qu'un téléphone ouvre sans installer d'application. */
+const PHONE_KINDS = new Set(["PDF", "JPG", "JPEG", "PNG", "WEBP", "MP3", "MP4", "M4A", "Image", "Audio", "Vidéo"]);
+
+/** Ce qui retient un acheteur. Rien que des réponses vraies pour toutes les boutiques. */
+function questionsFor({ type, outline, base, promo }: ViewProduct): [string, string][] {
+  const free = (promo ?? base) === 0;
+  const content = type === "service" ? "les instructions du vendeur" : type === "course" ? "vos leçons" : outline.files.length > 1 ? "vos fichiers" : "votre fichier";
+  const opensOnPhone = type === "course" || (outline.files.length > 0 && outline.files.every((f) => PHONE_KINDS.has(fileKind(f.name, f.mime) ?? "")));
+  return [
+    ...(free
+      ? []
+      : ([
+          ["Comment payer\u00a0?", "Touchez «\u00a0Acheter maintenant\u00a0», choisissez votre opérateur Mobile Money et entrez votre numéro. Vous confirmez ensuite le paiement chez votre opérateur."],
+          ["Est-ce sécurisé\u00a0?", "Oui. Rien n'est débité sans votre accord, et cette page ne vous demande jamais votre code secret Mobile Money."],
+        ] satisfies [string, string][])),
+    [
+      `Quand vais-je recevoir ${type === "service" ? "les instructions" : "mon achat"}\u00a0?`,
+      `Tout de suite. ${free ? "Une fois vos coordonnées envoyées" : "Dès que le paiement est confirmé"}, la page de votre achat s'ouvre avec ${content}. Son lien vous permet d'y revenir quand vous voulez.`,
+    ],
+    ["Faut-il créer un compte\u00a0?", free ? "Non. Votre nom et votre e-mail suffisent." : "Non, et il n'y a pas d'abonnement. Votre nom, votre e-mail et votre numéro suffisent, et vous payez une seule fois."],
+    ...(opensOnPhone ? ([["Est-ce que ça s'ouvre sur mon téléphone\u00a0?", "Oui, comme sur une tablette ou un ordinateur."]] satisfies [string, string][]) : []),
+  ];
+}
+
+function Questions({ product }: { product: ViewProduct }) {
   return (
+    <Section title="Questions fréquentes">
+      <div className="-mt-1 border-t border-black/8">
+        {questionsFor(product).map(([question, answer]) => (
+          <details key={question} className="group border-b border-black/8">
+            <summary className="flex min-h-[62px] cursor-pointer list-none items-center justify-between gap-4 py-3.5 text-[16.5px] leading-snug font-semibold tracking-[-0.018em] @max-xs:min-h-12 @max-xs:text-sm [&::-webkit-details-marker]:hidden">
+              {question}
+              <Plus aria-hidden className="size-5 shrink-0 text-ink-muted transition-transform duration-200 group-open:rotate-45" strokeWidth={2} />
+            </summary>
+            <p className="-mt-1 pr-8 pb-5 text-[15.5px] leading-[1.6] text-pretty text-ink-soft">{answer}</p>
+          </details>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+function SellerRow({ store, href }: { store: ViewStore; href?: string }) {
+  const content = (
     <>
-      <ul className="flex flex-col gap-3">{rows.slice(0, cut)}</ul>
-      {rest.length > 0 ? (
-        <details className="group -mt-1">
-          <summary className="pressable flex h-11 cursor-pointer list-none items-center justify-center rounded-full bg-[var(--store-tint)] px-5 text-sm font-semibold text-ink group-open:hidden [&::-webkit-details-marker]:hidden">
-            {more(rest.length)}
-          </summary>
-          <ul className="flex flex-col gap-3">{rest}</ul>
-        </details>
-      ) : null}
+      <StoreAvatar name={store.name} logoUrl={store.logoUrl} color={store.accentColor} size={52} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[13.5px] text-ink-muted">Vendu par</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <strong className="truncate text-[17px] font-semibold tracking-[-0.022em]">{store.name}</strong>
+          <VerifiedBadge size={17} className="shrink-0" />
+        </span>
+      </span>
+      {href ? <ChevronRight aria-hidden className="size-5 shrink-0 text-ink-muted" strokeWidth={2} /> : null}
     </>
+  );
+  const cls = cn(CARD, "mx-5 mt-12 flex items-center gap-3.5 p-4 @max-xs:mx-4 @4xl:col-start-1 @4xl:mx-0 @4xl:mt-14");
+  return href ? (
+    <Link href={href} className={cn(cls, "pressable hover:border-field")}>
+      {content}
+    </Link>
+  ) : (
+    <div className={cls}>{content}</div>
   );
 }

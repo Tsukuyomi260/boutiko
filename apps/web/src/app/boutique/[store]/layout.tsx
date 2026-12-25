@@ -1,23 +1,26 @@
+import type { Viewport } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { MetaPixel } from "@/components/storefront/meta-pixel";
 import { LogoMark } from "@/components/ui/logo";
 import { CARD_ENABLED } from "@/lib/payment-networks";
 import { getStorefront } from "@/lib/storefront";
-import { storeColors } from "@/lib/theme";
+import { storeFromParam } from "@/lib/storefront-path";
+import { DEFAULT_BG, storeColors } from "@/lib/theme";
 
-/** Cadre de la boutique publique : ses couleurs, le pied de page, le pixel Meta. */
-export default function StoreLayout({ children, params }: LayoutProps<"/boutique/[store]">) {
-  return (
-    <Suspense fallback={<div className="min-h-dvh" />}>
-      <Shell params={params}>{children}</Shell>
-    </Suspense>
-  );
+type Props = LayoutProps<"/boutique/[store]">;
+
+/** Barre du navigateur : le fond de la boutique. */
+export async function generateViewport({ params }: Props): Promise<Viewport> {
+  const front = await getStorefront(storeFromParam((await params).store).slug);
+  return { themeColor: front?.store.bgColor ?? DEFAULT_BG };
 }
 
-async function Shell({ params, children }: { params: LayoutProps<"/boutique/[store]">["params"]; children: React.ReactNode }) {
-  const { store: slug } = await params;
-  const front = await getStorefront(slug);
+/**
+ * Cadre de la boutique publique : ses couleurs, le pied de page, le pixel Meta.
+ * Pas de Suspense : ces pages sont écrites d'avance, elles arrivent entières.
+ */
+export default async function StoreLayout({ children, params }: Props) {
+  const front = await getStorefront(storeFromParam((await params).store).slug);
   if (!front) notFound();
   const { store } = front;
 

@@ -6,32 +6,30 @@ import { getMyStore, type MyStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Date du dernier événement affiché dans Notifications (vente, paiement échoué, retrait).
+ * Date du dernier événement affiché dans Notifications (vente, paiement échoué, retrait, avis).
  * Sert au point vert de la cloche. Null s'il ne s'est encore rien passé.
  */
 export const getLatestNoticeAt = cache(async (): Promise<string | null> => {
   const store = await getMyStore();
   if (!store) return null;
   const supabase = await createClient();
-  const [sale, failure, payout] = await Promise.all([
+  const [sale, failure, payout, review] = await Promise.all([
     supabase.from("orders").select("paid_at").eq("store_id", store.id).eq("status", "paid").order("paid_at", { ascending: false }).limit(1),
     supabase.from("payments").select("created_at").eq("store_id", store.id).eq("status", "failed").order("created_at", { ascending: false }).limit(1),
     supabase.from("payouts").select("updated_at").eq("store_id", store.id).order("updated_at", { ascending: false }).limit(1),
+    supabase.from("product_reviews").select("created_at").eq("store_id", store.id).order("created_at", { ascending: false }).limit(1),
   ]);
-  const dates = [sale.data?.[0]?.paid_at, failure.data?.[0]?.created_at, payout.data?.[0]?.updated_at].filter((d): d is string => Boolean(d));
+  const dates = [sale.data?.[0]?.paid_at, failure.data?.[0]?.created_at, payout.data?.[0]?.updated_at, review.data?.[0]?.created_at].filter((d): d is string => Boolean(d));
   return dates.length ? dates.reduce((a, b) => (Date.parse(a) > Date.parse(b) ? a : b)) : null;
 });
 
 export type Notice = {
   id: string;
   at: string;
-  kind: "sale" | "failed" | "payout";
   title: string;
   detail: string;
-  amount: number;
-  currency: string;
   href: string;
-};
+} & ({ kind: "sale" | "failed" | "payout"; amount: number; currency: string } | { kind: "review"; rating: number });
 
 /** Les notifications remontent à 30 jours. */
 export const NOTICE_DAYS = 30;
@@ -49,11 +47,11 @@ const PAYOUT_NOTICE: Record<PayoutStatus, { title: string; detail: string }> = {
 type Customer = { full_name: string | null; email: string } | null;
 const nameOf = (c: Customer) => c?.full_name ?? c?.email ?? "Client";
 
-/** Ventes, paiements échoués et retraits, du plus récent au plus ancien. */
+/** Ventes, paiements échoués, retraits et avis, du plus récent au plus ancien. */
 export async function listNotices(store: MyStore): Promise<Notice[]> {
   const supabase = await createClient();
   const since = new Date(Date.now() - NOTICE_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  const [sales, failures, payouts] = await Promise.all([
+  const [sales, failures, payouts, reviews] = await Promise.all([
     supabase
       .from("orders")
       .select("id, number, total_amount, currency, paid_at, customers(full_name, email), order_items(product_name)")
@@ -77,9 +75,16 @@ export async function listNotices(store: MyStore): Promise<Notice[]> {
       .gte("updated_at", since)
       .order("updated_at", { ascending: false })
       .limit(MAX_PER_KIND),
+    supabase
+      .from("product_reviews")
+      .select("id, rating, author_name, created_at, products(name)")
+      .eq("store_id", store.id)
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(MAX_PER_KIND),
   ]);
   // Une lecture ratée ne doit pas s'afficher comme « rien de neuf » : la page propose de réessayer.
-  const error = sales.error ?? failures.error ?? payouts.error;
+  const error = sales.error ?? failures.error ?? payouts.error ?? reviews.error;
   if (error) throw new Error(`Lecture des notifications impossible : ${error.message}`);
 
   const lists: Notice[][] = [
@@ -118,6 +123,15 @@ export async function listNotices(store: MyStore): Promise<Notice[]> {
       amount: Number(p.amount),
       currency: p.currency,
       href: "/dashboard/retraits",
+    })),
+    (reviews.data ?? []).map((r) => ({
+      id: `avis-${r.id}`,
+      at: r.created_at,
+      kind: "review",
+      title: "Nouvel avis",
+      detail: `${r.author_name} · ${(r.products as unknown as { name: string }).name}`,
+      rating: r.rating,
+      href: "/dashboard/avis",
     })),
   ];
 

@@ -55,22 +55,22 @@ export function NetworkTile({ network, size = 40, className }: { network: PayNet
       </span>
     );
   return (
-    <span aria-hidden className={cn(frame, "font-extrabold", isLight(network.color) ? "text-ink" : "text-white")} style={{ ...style, background: network.color, fontSize: size * 0.42 }}>
+    <span aria-hidden className={cn(frame, "font-bold", isLight(network.color) ? "text-ink" : "text-white")} style={{ ...style, background: network.color, fontSize: size * 0.42 }}>
       {network.label.charAt(0)}
     </span>
   );
 }
 
-/** Les moyens de paiement montrés d'un coup d'œil : un par marque connue. */
-export const SHOWN_NETWORKS = ["orange_sn", "mtn_bj", "moov_bf", "airtel_cd", "vodacom_cd", "togocel"].map((code) => findNetwork(code)!);
+/** Opérateur montré en exemple. */
+export const SAMPLE_NETWORK = findNetwork("orange_sn")!;
 
-/** Les logos des opérateurs, côte à côte. */
-export function NetworkRow({ size, className }: { size: number; className?: string }) {
+/** Les logos des opérateurs, côte à côte. Une seule image pour les six (voir SOURCES.md). */
+export function NetworkRow({ size, className }: { /** Côté d'un logo en px. */ size: number; className?: string }) {
+  const width = Math.round((size * 768) / 108);
   return (
     <div className={cn("flex", className)}>
-      {SHOWN_NETWORKS.map((network) => (
-        <NetworkTile key={network.code} network={network} size={size} />
-      ))}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/payment-logos/all.webp" alt="Orange, MTN, Moov, Airtel, M-Pesa, Mixx" width={width} height={size} decoding="async" className="shrink-0" style={{ width, height: size }} />
     </div>
   );
 }

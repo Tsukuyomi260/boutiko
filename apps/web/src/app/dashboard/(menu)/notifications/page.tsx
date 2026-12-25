@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowUpFromLine, Bell, CircleAlert, ShoppingBag, type LucideIcon } from "lucide-react";
+import { ArrowUpFromLine, Bell, CircleAlert, ShoppingBag, Star, type LucideIcon } from "lucide-react";
 import { LiveRefresh } from "@/components/dashboard/live-refresh";
 import { Page, PageHeader } from "@/components/dashboard/page";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, SkeletonCard } from "@/components/ui/empty-state";
+import { Stars } from "@/components/ui/stars";
 import { cn } from "@/lib/cn";
 import { storeDates, timeZoneFor } from "@/lib/dates";
 import { formatMoneyShort } from "@/lib/format";
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: "Notifications" };
 export default function NotificationsPage() {
   return (
     <Page narrow>
-      <PageHeader title="Notifications" description={`Ventes, échecs et retraits sur ${NOTICE_DAYS} jours.`} aside={<LiveRefresh />} />
+      <PageHeader title="Notifications" description={`Ventes, échecs, retraits et avis sur ${NOTICE_DAYS} jours.`} aside={<LiveRefresh />} />
       <Suspense fallback={<FeedSkeleton />}>
         <Feed />
       </Suspense>
@@ -30,6 +31,7 @@ const KIND: Record<Notice["kind"], { icon: LucideIcon; color: string }> = {
   sale: { icon: ShoppingBag, color: "bg-tint text-brand" },
   failed: { icon: CircleAlert, color: "bg-danger-bg text-danger" },
   payout: { icon: ArrowUpFromLine, color: "bg-subtle text-ink-soft" },
+  review: { icon: Star, color: "bg-warning-bg text-star [&_svg]:fill-star" },
 };
 
 async function Feed() {
@@ -74,7 +76,11 @@ async function Feed() {
                         <span className="truncate text-[13px] text-ink-muted">{n.detail}</span>
                       </span>
                       <span className="flex shrink-0 flex-col items-end leading-[1.4]">
-                        <strong className={cn("text-[14.5px] font-semibold tabular-nums", n.kind !== "sale" && "text-ink-muted")}>{formatMoneyShort(n.amount, n.currency)}</strong>
+                        {n.kind === "review" ? (
+                          <Stars value={n.rating} size={15} className="my-[3px]" />
+                        ) : (
+                          <strong className={cn("text-[14.5px] font-semibold tabular-nums", n.kind !== "sale" && "text-ink-muted")}>{formatMoneyShort(n.amount, n.currency)}</strong>
+                        )}
                         <span className="text-[13px] text-ink-muted">{dates.hour(n.at)}</span>
                       </span>
                     </span>
@@ -89,10 +95,14 @@ async function Feed() {
         Tout l&apos;historique est dans{" "}
         <Link href="/dashboard/commandes" className="font-semibold text-brand hover:underline">
           Commandes
-        </Link>{" "}
-        et{" "}
+        </Link>
+        ,{" "}
         <Link href="/dashboard/retraits" className="font-semibold text-brand hover:underline">
           Retraits
+        </Link>{" "}
+        et{" "}
+        <Link href="/dashboard/avis" className="font-semibold text-brand hover:underline">
+          Avis
         </Link>
         .
       </p>

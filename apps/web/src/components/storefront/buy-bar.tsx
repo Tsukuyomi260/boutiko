@@ -33,8 +33,8 @@ export function BuyBar({ children }: { children: ReactNode }) {
       ref={bar}
       data-shown={shown}
       inert={shown === false}
-      // Avant le chargement du script : visible sur les petits écrans, où le bouton est sous la pliure.
-      className="fixed inset-x-0 bottom-0 z-30 translate-y-full border-t border-line-strong bg-white px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] transition-transform duration-300 ease-out data-[shown=false]:translate-y-full data-[shown=true]:translate-y-0 lg:hidden [@media(max-height:700px)]:translate-y-0"
+      // Avant le chargement du script : visible sur les écrans où le bouton d'achat est sous la pliure.
+      className="fixed inset-x-0 bottom-0 z-30 translate-y-full border-t border-line-strong bg-white px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] transition-transform duration-300 ease-out data-[shown=false]:translate-y-full data-[shown=true]:translate-y-0 lg:hidden [@media(max-height:800px)]:translate-y-0"
     >
       <div className="mx-auto flex max-w-[640px] items-center gap-3">{children}</div>
     </div>

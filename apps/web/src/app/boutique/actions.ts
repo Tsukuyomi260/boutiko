@@ -1,7 +1,9 @@
 "use server";
 
+import { revalidateTag } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { api, ApiError } from "@/lib/api";
+import { storeTag } from "@/lib/storefront";
 
 export type Failure = { code: string; label: string; advice: string };
 
@@ -73,6 +75,25 @@ export async function pollOrder(orderId: string, token: string): Promise<PollRes
     return { ok: true, status: res.status, failure: res.failure };
   } catch (e) {
     return { ok: false, error: e instanceof ApiError ? e.message : "Connexion impossible." };
+  }
+}
+
+/** Avis de l'acheteur sur un produit de sa commande : publié aussitôt sur la boutique. */
+export async function publishReview(
+  orderId: string,
+  token: string,
+  review: { productId: string; rating: number; comment: string },
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const { storeSlug } = await api<{ storeSlug: string }>(`/checkout/orders/${encodeURIComponent(orderId)}/reviews?t=${encodeURIComponent(token)}`, {
+      method: "POST",
+      body: review,
+    });
+    // Les pages de la boutique repartent à neuf, sans recharger la page d'achat ouverte.
+    revalidateTag(storeTag(storeSlug), { expire: 1 });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof ApiError ? e.message : "Une erreur est survenue. Réessayez." };
   }
 }
 

@@ -86,7 +86,7 @@ export function CheckoutSummary({ product, total, promo, locked, className }: Ch
   return (
     <section aria-label="Votre commande" className={cn("rounded-card bg-tint p-3.5 lg:rounded-panel lg:p-6", className)}>
       <div className="flex items-center gap-3.5 lg:gap-4">
-        <ProductCover type={product.type} url={product.coverUrl} className="size-[68px] rounded-[18px] bg-white lg:size-[88px] lg:rounded-[22px]" iconClassName="size-7" />
+        <ProductCover type={product.type} url={product.coverUrl} thumb eager className="size-[68px] rounded-[18px] bg-white lg:size-[88px] lg:rounded-[22px]" iconClassName="size-7" />
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="text-[13px] text-ink-muted max-lg:hidden">{PRODUCT_TYPES[product.type].label}</span>
           <strong className="line-clamp-2 text-base leading-snug font-semibold tracking-[-0.02em] break-words lg:text-[17px]">{product.name}</strong>

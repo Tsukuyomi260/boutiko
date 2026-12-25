@@ -1,5 +1,5 @@
 import { Flag } from "@/components/storefront/flag";
-import { NetworkRow, NetworkTile, SHOWN_NETWORKS } from "@/components/storefront/network-logo";
+import { NetworkRow, NetworkTile, SAMPLE_NETWORK } from "@/components/storefront/network-logo";
 import { cn } from "@/lib/cn";
 import { PAY_COUNTRIES } from "@/lib/payment-networks";
 import { SamplePhone } from "./sample-store";
@@ -8,7 +8,7 @@ import { SamplePhone } from "./sample-store";
 export function SaleChip({ className }: { className?: string }) {
   return (
     <div className={cn("flex items-center gap-3 rounded-[24px] bg-white py-3.5 pr-5 pl-3.5 text-ink ring-7 ring-brand", className)}>
-      <NetworkTile network={SHOWN_NETWORKS[0]} size={46} />
+      <NetworkTile network={SAMPLE_NETWORK} size={46} />
       <div className="flex flex-col gap-px whitespace-nowrap">
         <span className="text-[13px] font-semibold text-ink-muted">Vente reçue</span>
         <span className="text-[19px] leading-tight font-bold tracking-[-0.02em]">+4 500 F CFA</span>
@@ -49,7 +49,7 @@ export function BagScene({ className }: { className?: string }) {
       </svg>
       <div className="absolute inset-x-0 bottom-9 flex flex-col items-center gap-3.5">
         <span className="text-sm font-semibold text-on-brand">Vos clients paient avec leur Mobile Money</span>
-        <NetworkRow size={54} className="gap-3" />
+        <NetworkRow size={54} />
       </div>
       <SaleChip className="absolute top-[196px] left-[446px]" />
       <CountriesChip className="absolute top-[352px] left-3" />

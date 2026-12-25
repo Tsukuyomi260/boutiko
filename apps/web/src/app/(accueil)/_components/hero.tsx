@@ -64,7 +64,7 @@ function PhoneScene() {
           <path d="M336 18 376 112H318z" fill="#048263" />
           <path d="M34 0H324c18 0 31 15 28 33L340 112H18L6 33C3 15 16 0 34 0z" className="fill-brand-deep" />
         </svg>
-        <NetworkRow size={42} className="absolute inset-x-0 bottom-[34px] justify-center gap-2" />
+        <NetworkRow size={42} className="absolute inset-x-0 bottom-[34px] justify-center" />
       </div>
     </div>
   );

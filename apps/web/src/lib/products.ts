@@ -90,6 +90,43 @@ export function formatBytes(bytes: number): string {
   return `${value.toLocaleString("fr-FR", { maximumFractionDigits: value < 10 ? 1 : 0 })}${NBSP}${units[i]}`;
 }
 
+const KINDS: [RegExp, string][] = [
+  [/pdf/, "PDF"],
+  [/zip|rar|7z|tar|compressed/, "ZIP"],
+  [/^image\//, "Image"],
+  [/^audio\//, "Audio"],
+  [/^video\//, "Vidéo"],
+  [/word/, "DOCX"],
+  [/sheet|excel/, "XLSX"],
+  [/presentation|powerpoint/, "PPTX"],
+];
+
+/** Format d'un fichier en un mot : « PDF », « ZIP »… ; null s'il est inconnu. */
+export function fileKind(name: string, mime: string | null): string | null {
+  const ext = /\.([a-z0-9]{2,5})$/i.exec(name)?.[1];
+  return ext && /[a-z]/i.test(ext) ? ext.toUpperCase() : (KINDS.find(([re]) => re.test(mime ?? ""))?.[1] ?? null);
+}
+
+/** Nom de fichier lisible par l'acheteur : « guide_couture-2026 (1).pdf » → « guide couture 2026 ». */
+export function fileTitle(name: string): string {
+  const base = name
+    // « guide.pdf.pdf » : l'extension est parfois écrite deux fois.
+    .replace(/(\.[a-z0-9]{2,5})\1*$/i, "")
+    .replace(/(?:\s*\(\d+\))+$/, "")
+    // Suffixe que Google Drive ajoute aux dossiers téléchargés : « -20261221T154856Z-1-001 ».
+    .replace(/-\d{8}T\d{6}Z(?:-\d+)*$/, "");
+  // Les tirets ne remplacent des espaces que s'il n'y en a pas.
+  const words = (/[\s_]/.test(base) ? base.replace(/_/g, " ") : base.replace(/-+/g, " ")).replace(/\s+/g, " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : name;
+}
+
+/** Fichiers tous numérotés (« 01 - … », « Module 2 … ») : dans l'ordre des numéros. Sinon, dans l'ordre d'ajout. */
+export function inFileOrder<T>(files: T[], nameOf: (file: T) => string): T[] {
+  const numbered = files.map((file) => ({ file, n: Number(/^\p{L}*\s*(\d{1,3})(?!\d)/u.exec(nameOf(file))?.[1] ?? NaN) }));
+  if (new Set(numbered.map(({ n }) => n)).size < files.length || numbered.some(({ n }) => Number.isNaN(n))) return files;
+  return numbered.sort((a, b) => a.n - b.n).map(({ file }) => file);
+}
+
 /** Durée d'une vidéo : « 12 min », « 1 h 05 ». */
 export function formatDuration(seconds: number): string {
   const m = Math.round(seconds / 60);
