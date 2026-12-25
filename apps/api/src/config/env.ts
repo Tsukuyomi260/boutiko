@@ -79,7 +79,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     TELEGRAM_BOT_USERNAME: str('TELEGRAM_BOT_USERNAME', 'Boutikobot').replace(/^@/, ''),
     TELEGRAM_WEBHOOK_SECRET: str('TELEGRAM_WEBHOOK_SECRET', ''),
     TELEGRAM_ADMIN_CHAT_ID: str('TELEGRAM_ADMIN_CHAT_ID', ''),
-    PUBLIC_API_URL: str('PUBLIC_API_URL', 'https://boutiko.onrender.com').replace(/\/+$/, ''),
+    PUBLIC_API_URL: str('PUBLIC_API_URL', 'https://boutiko-api.onrender.com').replace(/\/+$/, ''),
     MONEYFUSION_API_URL: str('MONEYFUSION_API_URL', ''),
     PAYMENT_PRIMARY: paymentPrimary(str('PAYMENT_PRIMARY', 'auto')),
     MONEYFUSION_PROXY_URL: str('MONEYFUSION_PROXY_URL', ''),

@@ -31,7 +31,7 @@ const payment = {
   orderId: 'order-1',
   paymentId: 'pay-1',
   returnUrl: 'https://hermes-store.boutiko.site/merci/order-1?t=abc',
-  webhookUrl: 'https://boutiko.onrender.com/webhooks/moneyfusion',
+  webhookUrl: 'https://boutiko-api.onrender.com/webhooks/moneyfusion',
 };
 
 afterEach(() => vi.unstubAllGlobals());

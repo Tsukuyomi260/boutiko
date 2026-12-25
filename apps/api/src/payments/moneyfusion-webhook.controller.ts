@@ -7,7 +7,7 @@ import { PaymentsService } from './payments.service.js';
 type MoneyFusionWebhook = { event?: string; tokenPay?: string };
 
 /**
- * Webhooks Money Fusion : https://boutiko.onrender.com/webhooks/moneyfusion
+ * Webhooks Money Fusion : https://boutiko-api.onrender.com/webhooks/moneyfusion
  * Money Fusion ne signe pas ses notifications : on ne leur fait jamais confiance telles
  * quelles. Le jeton sert à retrouver le paiement, puis le statut est redemandé à Money Fusion.
  * Réponse toujours 200 (Money Fusion renvoie plusieurs fois le même événement).
