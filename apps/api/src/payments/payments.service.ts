@@ -696,7 +696,7 @@ export class PaymentsService {
               ['Client', customer.email],
               ['Moyen de paiement', payment?.network ?? '—'],
             ],
-            cta: { label: 'Voir mes ventes', url: `https://app.${this.rootDomain}/dashboard` },
+            cta: { label: 'Voir mes ventes', url: `https://www.${this.rootDomain}/dashboard` },
             footer: 'Le produit a été envoyé automatiquement à votre client.',
           }),
         });

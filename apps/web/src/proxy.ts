@@ -21,7 +21,13 @@ function storeSlugFromHost(host: string | null): string | null {
 }
 
 export async function proxy(request: NextRequest) {
-  const slug = storeSlugFromHost(request.headers.get("host"));
+  const host = request.headers.get("host");
+  // Une seule adresse pour le site : la session ne suit pas d'un sous-domaine à l'autre,
+  // un vendeur connecté sur « www » devrait se reconnecter sur « app ».
+  if (host === `app.${ROOT_DOMAIN}` && request.method === "GET")
+    return NextResponse.redirect(`https://www.${ROOT_DOMAIN}${request.nextUrl.pathname}${request.nextUrl.search}`);
+
+  const slug = storeSlugFromHost(host);
   if (slug) {
     // Boutique publique : pas de session vendeur à rafraîchir, on réécrit vers /boutique/<slug>/…
     const url = request.nextUrl.clone();
