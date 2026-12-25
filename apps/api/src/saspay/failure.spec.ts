@@ -6,6 +6,7 @@ describe('classifyFailure', () => {
     ['Solde opérateur insuffisant côté gateway', 'insufficient_funds'],
     ["Transaction annulée par l'utilisateur", 'cancelled'],
     ['Délai de validation expiré', 'timeout'],
+    ['Transaction non confirmée par le client.', 'timeout'],
     ['Numéro invalide', 'invalid_number'],
     ['Plafond journalier atteint', 'limit_exceeded'],
     ['Transaction refusée', 'declined'],
@@ -34,6 +35,13 @@ describe('toInternational', () => {
     expect(toInternational('CD', '812345678')).toBe('+243812345678');
     expect(toInternational('CD', '+243812345678')).toBe('+243812345678');
   });
+  it.each(['077 12 34 56', '77 12 34 56', '+241 077 12 34 56', '00241 77 12 34 56', '07 12 34 56'])('writes a Gabon number without its national 0: %s', (typed) => {
+    expect(toInternational('GA', typed)).toBe('+24177123456');
+  });
+  it('upgrades the other old Gabon prefixes (2019)', () => {
+    expect(toInternational('GA', '05 12 34 56')).toBe('+24165123456');
+    expect(toInternational('GA', '062 12 34 56')).toBe('+24162123456');
+  });
   it('keeps the leading 0 where it belongs to the number', () => {
     expect(toInternational('CI', '0707070707')).toBe('+2250707070707');
   });
@@ -47,9 +55,9 @@ describe('toInternational', () => {
   });
   it('gives back the local number for Money Fusion', async () => {
     const { toLocal } = await import('./networks.js');
-    expect(toLocal('GN', '+224664216439')).toBe('664216439');
+    expect(toLocal('GN', '+224620000000')).toBe('620000000');
     expect(toLocal('ML', '+22376123456')).toBe('76123456');
-    expect(toLocal('GN', '664216439')).toBe('664216439');
+    expect(toLocal('GN', '620000000')).toBe('620000000');
   });
   it('accepts Gabon and Congo-Brazzaville networks', async () => {
     const { isKnownNetwork } = await import('./networks.js');

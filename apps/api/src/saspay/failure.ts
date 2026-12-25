@@ -32,7 +32,7 @@ export const FAILURE_ADVICE: Record<FailureReason, string> = {
 const RULES: [RegExp, FailureReason][] = [
   [/insuffi|solde|balance|fund/i, 'insufficient_funds'],
   [/annul|cancel|abandon|rejet.*client|user.*reject/i, 'cancelled'],
-  [/expir|timeout|time.?out|d[ée]lai|not.*confirm|non.*valid/i, 'timeout'],
+  [/expir|timeout|time.?out|d[ée]lai|not.*confirm|non.*(valid|confirm)/i, 'timeout'],
   [/plafond|limit|seuil|maximum/i, 'limit_exceeded'],
   [/invalid|incorrect|inconnu|unknown.*(number|subscriber|msisdn)|num[ée]ro|msisdn|not.*registered/i, 'invalid_number'],
   [/refus|declin|denied|reject|blocked|bloqu/i, 'declined'],

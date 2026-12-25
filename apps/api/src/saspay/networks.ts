@@ -31,7 +31,10 @@ export function isKnownNetwork(country: string, network: string): boolean {
 }
 
 /** Pays dont le 0 initial se retire en international, avec le nombre de chiffres locaux attendus. */
-const TRUNK_ZERO: Record<string, number> = { CD: 9 };
+const TRUNK_ZERO: Record<string, number> = { CD: 9, GA: 8 };
+
+/** Gabon, depuis juillet 2019 : 02 → 062, 04 → 074, 05 → 065, 06 → 066, 07 → 077. */
+const GABON_2019: Record<string, string> = { 2: '62', 4: '74', 5: '65', 6: '66', 7: '77' };
 
 /** Numéro au format international « +229… ». Un numéro local garde son 0 initial (Bénin : 01…). */
 export function toInternational(country: string, raw: string): string | null {
@@ -39,10 +42,12 @@ export function toInternational(country: string, raw: string): string | null {
   let digits = raw.replace(/[^\d+]/g, '');
   // Bénin : numéros passés à 10 chiffres (préfixe 01). L'ancien format à 8 chiffres reste très tapé.
   if (country === 'BJ' && /^\d{8}$/.test(digits)) digits = `01${digits}`;
+  // Gabon : l'ancien format à 8 chiffres (07 12 34 56) s'écrit aujourd'hui 077 12 34 56.
+  if (country === 'GA' && /^0[24567]\d{6}$/.test(digits)) digits = GABON_2019[digits[1]] + digits.slice(2);
   if (digits.startsWith('+')) digits = digits.slice(1);
   else if (digits.startsWith('00')) digits = digits.slice(2);
   else if (dial && !digits.startsWith(dial)) digits = dial + digits;
-  // Pays où le 0 initial n'est qu'un préfixe d'appel national (RDC : 0 81… → +243 81…).
+  // Pays où le 0 initial n'est qu'un préfixe d'appel national (RDC : 0 81… → +243 81…, Gabon : 0 77… → +241 77…).
   if (TRUNK_ZERO[country] && digits.startsWith(`${dial}0`) && digits.length === dial!.length + 1 + TRUNK_ZERO[country]) {
     digits = dial + digits.slice(dial!.length + 1);
   }

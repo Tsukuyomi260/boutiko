@@ -26,8 +26,8 @@ function mockFetch(status: number, body: unknown) {
 const payment = {
   amount: 5000,
   label: 'Formation Excel',
-  phone: '664216439',
-  name: 'Falikou Kande',
+  phone: '620000000',
+  name: 'Client Test',
   orderId: 'order-1',
   paymentId: 'pay-1',
   returnUrl: 'https://hermes-store.boutiko.site/merci/order-1?t=abc',
@@ -74,8 +74,8 @@ describe('MoneyFusionClient', () => {
       totalPrice: 5000,
       article: [{ 'Formation Excel': 5000 }],
       personal_Info: [{ orderId: 'order-1', paymentId: 'pay-1' }],
-      numeroSend: '664216439',
-      nomclient: 'Falikou Kande',
+      numeroSend: '620000000',
+      nomclient: 'Client Test',
       return_url: payment.returnUrl,
       webhook_url: payment.webhookUrl,
     });
