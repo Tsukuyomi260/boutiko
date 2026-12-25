@@ -1,4 +1,4 @@
-import { classifyFailure, refusalReason } from './failure.js';
+import { classifyFailure, failureFor, refusalReason } from './failure.js';
 import { toInternational } from './networks.js';
 
 describe('classifyFailure', () => {
@@ -14,6 +14,19 @@ describe('classifyFailure', () => {
     [null, 'unknown'],
   ])('%s → %s', (message, expected) => {
     expect(classifyFailure(message)).toBe(expected);
+  });
+});
+
+describe('failureFor', () => {
+  const notConfirmed = 'Transaction non confirmée par le client.';
+  it.each([
+    ['orange_ci', notConfirmed, 'otp_invalid'],
+    ['orange_bf', notConfirmed, 'otp_invalid'],
+    ['orange_ci', 'Solde insuffisant', 'insufficient_funds'],
+    ['mtn_bj', notConfirmed, 'timeout'],
+    [null, notConfirmed, 'timeout'],
+  ])('%s « %s » → %s', (network, message, expected) => {
+    expect(failureFor(network, message)).toBe(expected);
   });
 });
 

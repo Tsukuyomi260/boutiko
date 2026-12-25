@@ -150,7 +150,7 @@ export function Checkout({ store, product, basePath, country: defaultCountry }: 
 
   function fail(reason: Failure | null) {
     forgetPending();
-    if (reason?.code === "otp_required") setNeedOtp(true);
+    if (reason?.code.startsWith("otp_")) setNeedOtp(true);
     setFailure(reason);
     setStep("failed");
   }
@@ -380,10 +380,11 @@ export function Checkout({ store, product, basePath, country: defaultCountry }: 
           <div ref={panel} tabIndex={-1} className={cn("outline-none", column)}>
             {step === "waiting" ? (
               <Waiting
-                visual={network ? <PhonePrompt network={network} total={amount} /> : null}
+                visual={otpHelp ? <StatusIcon icon={Lock} /> : network ? <PhonePrompt network={network} total={amount} /> : null}
                 amount={amount}
                 phone={withDial(localPhone(buyer.phone, buyer.country) ?? buyer.phone, buyer.country)}
                 operator={network?.label ?? "Mobile Money"}
+                byCode={otpHelp !== undefined}
                 phase={phase}
                 onAskAgain={askAgain}
                 onChange={change}
@@ -407,7 +408,7 @@ export function Checkout({ store, product, basePath, country: defaultCountry }: 
                 <StatusWaiting>Ouverture de votre achat</StatusWaiting>
               </StatusPanel>
             ) : (
-              <Failed failure={failure} otpHelp={otpHelp} busy={busy} onRetry={() => void pay()} onChange={change} />
+              <Failed failure={failure} otpHelp={otpHelp} byCode={askOtp} busy={busy} onRetry={() => void pay()} onChange={change} />
             )}
           </div>
         )}
@@ -447,43 +448,54 @@ type WaitingProps = {
   amount: string;
   phone: string;
   operator: string;
+  /** Payé avec un code créé avant (Orange Côte d'Ivoire, Burkina) : rien n'arrive sur le téléphone. */
+  byCode: boolean;
   phase: ReturnType<typeof usePaymentWatch>["phase"];
   onAskAgain: () => void;
   onChange: () => void;
 };
 
 /** Demande envoyée : l'acheteur valide sur son téléphone, la page suit toute seule. */
-function Waiting({ visual, amount, phone, operator, phase, onAskAgain, onChange }: WaitingProps) {
+function Waiting({ visual, amount, phone, operator, byCode, phase, onAskAgain, onChange }: WaitingProps) {
   const stopped = phase === "stopped";
   return (
     <StatusPanel
       visual={visual}
-      title="Validez sur votre téléphone"
+      title={byCode ? "Vérification du code" : "Validez sur votre téléphone"}
       actions={
-        <>
-          {stopped ? (
-            <Button size="lg" onClick={onAskAgain}>
-              <RotateCcw aria-hidden strokeWidth={2.2} />
-              Vérifier à nouveau
+        // Code envoyé : l'argent peut déjà partir, on ne propose pas tout de suite de payer autrement.
+        byCode && phase === "waiting" ? undefined : (
+          <>
+            {stopped ? (
+              <Button size="lg" onClick={onAskAgain}>
+                <RotateCcw aria-hidden strokeWidth={2.2} />
+                Vérifier à nouveau
+              </Button>
+            ) : null}
+            <Button variant="secondary" size="lg" onClick={onChange}>
+              Changer de numéro ou d&apos;opérateur
             </Button>
-          ) : null}
-          <Button variant="secondary" size="lg" onClick={onChange}>
-            Changer de numéro ou d&apos;opérateur
-          </Button>
-        </>
+          </>
+        )
       }
     >
-      <StatusText>
-        Une demande de <strong className="font-semibold text-ink">{amount}</strong> arrive au <strong className="font-semibold whitespace-nowrap text-ink">{phone}</strong>. Tapez votre code secret {operator} pour confirmer.
-      </StatusText>
+      {byCode ? (
+        <StatusText>
+          {operator} vérifie votre code pour le paiement de <strong className="font-semibold text-ink">{amount}</strong>. Vous n&apos;avez rien d&apos;autre à faire.
+        </StatusText>
+      ) : (
+        <StatusText>
+          Une demande de <strong className="font-semibold text-ink">{amount}</strong> arrive au <strong className="font-semibold whitespace-nowrap text-ink">{phone}</strong>. Tapez votre code secret {operator} pour confirmer.
+        </StatusText>
+      )}
       {stopped ? (
         <p role="status" className="mt-2 rounded-field bg-warning-bg px-4 py-3 text-[14.5px] font-medium text-pretty text-warning">
           Votre opérateur n&apos;a pas encore répondu.
         </p>
       ) : (
-        <StatusWaiting>En attente de votre validation</StatusWaiting>
+        <StatusWaiting>{byCode ? "Paiement en cours" : "En attente de votre validation"}</StatusWaiting>
       )}
-      {phase === "waiting" ? null : (
+      {phase === "waiting" || byCode ? null : (
         <p className="mt-1 text-[14.5px] text-pretty text-ink-muted motion-safe:animate-fade-in">
           Rien reçu&nbsp;? Vérifiez que ce téléphone est allumé, avec du réseau et assez d&apos;argent.
         </p>
@@ -503,17 +515,22 @@ const FAILURE_TITLES: Record<string, string> = {
   technical: "L'opérateur ne répond pas",
   unavailable: "Opérateur indisponible",
   otp_required: "Il faut un code Orange Money",
+  otp_invalid: "Code refusé",
 };
 /** À corriger dans le formulaire : renvoyer la même demande échouerait encore. */
 const CHANGE_LABELS: Record<string, string> = {
   invalid_number: "Corriger le numéro",
   unavailable: "Changer d'opérateur",
   otp_required: "Saisir le code",
+  otp_invalid: "Saisir un nouveau code",
 };
 
-function Failed({ failure, otpHelp, busy, onRetry, onChange }: { failure: Failure | null; otpHelp?: string; busy: boolean; onRetry: () => void; onChange: () => void }) {
+type FailedProps = { failure: Failure | null; otpHelp?: string; byCode: boolean; busy: boolean; onRetry: () => void; onChange: () => void };
+
+function Failed({ failure, otpHelp, byCode, busy, onRetry, onChange }: FailedProps) {
   const code = failure?.code ?? "";
-  const changeLabel = CHANGE_LABELS[code];
+  // Payé avec un code Orange Money : on en redemande un à chaque essai, au lieu de renvoyer l'ancien.
+  const changeLabel = CHANGE_LABELS[code] ?? (byCode ? CHANGE_LABELS.otp_invalid : undefined);
   return (
     <StatusPanel
       visual={<StatusIcon icon={CircleAlert} tone="danger" />}
@@ -536,7 +553,7 @@ function Failed({ failure, otpHelp, busy, onRetry, onChange }: { failure: Failur
         )
       }
     >
-      <StatusText>{(code === "otp_required" && otpHelp) || (failure?.advice ?? "Le paiement n'a pas abouti. Réessayez.")}</StatusText>
+      <StatusText>{(code.startsWith("otp_") && otpHelp) || (failure?.advice ?? "Le paiement n'a pas abouti. Réessayez.")}</StatusText>
       <p className="text-[14.5px] text-ink-muted">Aucun montant n&apos;a été débité.</p>
     </StatusPanel>
   );

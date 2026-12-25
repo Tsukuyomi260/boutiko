@@ -1,3 +1,5 @@
+import { PREPAY_OTP_NETWORKS } from './networks.js';
+
 /**
  * Motifs d'échec normalisés. SasPay renvoie un message libre (attempts[].error_message) :
  * on le classe pour l'acheteur, le vendeur et Meta (événement PaymentFailed).
@@ -12,6 +14,7 @@ export const FAILURE_REASONS = {
   technical: 'Erreur technique',
   unavailable: 'Opérateur indisponible',
   otp_required: 'Code Orange Money requis',
+  otp_invalid: 'Code Orange Money refusé',
   unknown: 'Motif inconnu',
 } as const;
 export type FailureReason = keyof typeof FAILURE_REASONS;
@@ -28,6 +31,7 @@ export const FAILURE_ADVICE: Record<FailureReason, string> = {
   unavailable: "Le paiement avec cet opérateur n'est pas disponible pour le moment. Essayez un autre opérateur, ou revenez plus tard.",
   otp_required:
     'Pour ce paiement, Orange Money demande un code temporaire : générez-le depuis le menu Orange Money de votre téléphone (paiement marchand), puis réessayez en le saisissant.',
+  otp_invalid: 'Orange Money a refusé ce code. Demandez-en un nouveau, puis saisissez-le.',
   unknown: "Le paiement n'a pas abouti. Réessayez ou choisissez un autre moyen de paiement.",
 };
 
@@ -45,6 +49,15 @@ export function classifyFailure(message: string | null | undefined): FailureReas
   if (!message) return 'unknown';
   for (const [re, reason] of RULES) if (re.test(message)) return reason;
   return 'unknown';
+}
+
+/**
+ * Motif d'un paiement refusé par SasPay. Payé avec un code créé avant (Orange Côte d'Ivoire, Burkina), l'acheteur
+ * n'a rien à valider sur son téléphone : « non confirmée par le client » y veut dire que le code a été refusé.
+ */
+export function failureFor(network: string | null, message: string): FailureReason {
+  const reason = classifyFailure(message);
+  return reason === 'timeout' && network && PREPAY_OTP_NETWORKS.has(network) ? 'otp_invalid' : reason;
 }
 
 /** Refus avant même le paiement (erreur 4xx de SasPay) : le code d'abord, sinon le message. */

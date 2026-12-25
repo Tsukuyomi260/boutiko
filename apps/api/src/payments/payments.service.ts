@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
 import { EmailService, emailLayout } from '../notifications/email.service.js';
 import { MetaCapiService, type CapiBuyer } from '../notifications/meta-capi.service.js';
-import { classifyFailure, FAILURE_ADVICE, FAILURE_REASONS, refusalReason, type FailureReason } from '../saspay/failure.js';
+import { FAILURE_ADVICE, FAILURE_REASONS, failureFor, refusalReason, type FailureReason } from '../saspay/failure.js';
 import { MoneyFusionClient, MoneyFusionError } from '../moneyfusion/moneyfusion.client.js';
 import { CARD_NETWORK, isKnownNetwork, PREPAY_OTP_NETWORKS, toInternational, toLocal } from '../saspay/networks.js';
 import { SaspayClient, SaspayError, type SaspayStatus } from '../saspay/saspay.client.js';
@@ -603,7 +603,7 @@ export class PaymentsService {
       try {
         const detail = await this.saspay.transaction(payment.provider_reference);
         message = detail.errorMessage;
-        if (status !== 'CANCELLED') found = classifyFailure(`${detail.errorCode ?? ''} ${detail.errorMessage ?? ''}`);
+        if (status !== 'CANCELLED') found = failureFor(payment.network, `${detail.errorCode ?? ''} ${detail.errorMessage ?? ''}`);
       } catch {
         // Motif inconnu : on garde « unknown ».
       }

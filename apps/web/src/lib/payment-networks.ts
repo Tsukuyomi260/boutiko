@@ -46,8 +46,8 @@ export const CARD_ENABLED = false;
  * en composant ceci sur son téléphone (consignes de SasPay, décembre 2026).
  */
 export const PREPAY_OTP: Record<string, (amount: number) => string> = {
-  orange_ci: () => "Composez #144*82# puis tapez 2\u00a0: Orange vous donne un code.",
-  orange_bf: (amount) => `Composez *144*4*6*${amount}#\u00a0: Orange vous donne un code.`,
+  orange_ci: () => "Composez #144*82# puis tapez 2\u00a0: Orange vous donne un code. Ce n'est pas votre code secret.",
+  orange_bf: (amount) => `Composez *144*4*6*${amount}#\u00a0: Orange vous donne un code. Ce n'est pas votre code secret.`,
 };
 
 export function payCountry(code: string | null | undefined) {
