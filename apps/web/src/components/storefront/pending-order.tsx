@@ -1,39 +1,49 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { Clock } from "lucide-react";
-import { pollOrder } from "@/app/boutique/actions";
-import { LoadingDots } from "@/components/ui/button";
+import { useMemo, useState } from "react";
+import { Clock, RotateCcw } from "lucide-react";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { StatusIcon, StatusPanel, StatusText, StatusWaiting } from "./payment-status";
+import { usePaymentWatch } from "./use-payment-watch";
 
-/** Retour sur la page de remerciement avant la confirmation : on attend puis on recharge. */
-export function PendingOrder({ orderId, token }: { orderId: string; token: string }) {
+/** Paiement pas encore confirmé (ou service injoignable) : on attend, puis la page affiche l'achat. */
+export function PendingOrder({ orderId, token, storeHref }: { orderId: string; token: string; storeHref: string }) {
   const router = useRouter();
-  useEffect(() => {
-    let stopped = false;
-    async function tick() {
-      const res = await pollOrder(orderId, token);
-      if (stopped) return;
-      if (res.ok && res.status !== "pending") router.refresh();
-      else setTimeout(() => void tick(), 3000);
-    }
-    const t = setTimeout(() => void tick(), 2000);
-    return () => {
-      stopped = true;
-      clearTimeout(t);
-    };
-  }, [orderId, token, router]);
+  const order = useMemo(() => ({ id: orderId, token }), [orderId, token]);
+  const [done, setDone] = useState(false);
+  const { phase, askAgain } = usePaymentWatch(order, () => {
+    setDone(true);
+    router.refresh();
+  });
 
   return (
-    <div className="flex flex-col items-center gap-4 rounded-panel border border-line-strong px-5 py-10 text-center">
-      <span className="flex size-16 items-center justify-center rounded-full bg-tint text-brand">
-        <Clock aria-hidden className="size-8" strokeWidth={1.8} />
-      </span>
-      <h1 className="text-xl font-bold">Confirmation en cours</h1>
-      <p className="text-[15px] text-ink-soft">Nous attendons la confirmation de votre paiement. Cette page se met à jour toute seule.</p>
-      <span className="flex items-center gap-2 text-sm text-ink-muted">
-        <LoadingDots /> Un instant…
-      </span>
-    </div>
+    <StatusPanel
+      visual={<StatusIcon icon={Clock} />}
+      title="Confirmation en cours"
+      titleAs="h1"
+      actions={
+        phase === "waiting" || done ? null : (
+          <>
+            {phase === "stopped" ? (
+              <Button size="lg" onClick={askAgain}>
+                <RotateCcw aria-hidden strokeWidth={2.2} />
+                Vérifier à nouveau
+              </Button>
+            ) : null}
+            <Link href={storeHref} className={buttonClasses({ variant: "secondary", size: "lg" })}>
+              Retour à la boutique
+            </Link>
+          </>
+        )
+      }
+    >
+      <StatusText>Nous attendons la réponse de votre opérateur. Votre achat s&apos;ouvrira ici tout seul.</StatusText>
+      {phase === "stopped" ? null : <StatusWaiting>Un instant</StatusWaiting>}
+      {phase === "waiting" || done ? null : (
+        <p className="mt-1 text-[14.5px] text-pretty text-ink-muted motion-safe:animate-fade-in">Vous n&apos;avez pas terminé le paiement&nbsp;? Retournez à la boutique pour recommencer.</p>
+      )}
+    </StatusPanel>
   );
 }

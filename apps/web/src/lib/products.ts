@@ -14,7 +14,7 @@ export const PRODUCT_TYPES: Record<ProductType, { label: string; description: st
   },
   service: {
     label: "Service",
-    description: "Coaching, consultation, prestation : l'acheteur vous contacte après paiement.",
+    description: "Coaching, consultation, prestation\u00a0: l'acheteur vous contacte après paiement.",
   },
 };
 
@@ -88,6 +88,12 @@ export function formatBytes(bytes: number): string {
     i++;
   }
   return `${value.toLocaleString("fr-FR", { maximumFractionDigits: value < 10 ? 1 : 0 })}${NBSP}${units[i]}`;
+}
+
+/** Durée d'une vidéo : « 12 min », « 1 h 05 ». */
+export function formatDuration(seconds: number): string {
+  const m = Math.round(seconds / 60);
+  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${Math.max(m, 1)} min`;
 }
 
 /** Nom de fichier sûr pour le stockage, en gardant l'extension. */

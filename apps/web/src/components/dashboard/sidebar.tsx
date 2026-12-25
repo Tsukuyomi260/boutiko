@@ -6,74 +6,91 @@ import { Suspense, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Logo } from "@/components/ui/logo";
 import { CountBadge } from "./count-badge";
-import { isActive, sidebarNav } from "./nav";
+import { isActive, navGroups, type NavBadges, type NavGroup } from "./nav";
 
-type SidebarProps = {
-  /** Carte de la boutique, rendue côté serveur. */
-  storeCard: ReactNode;
+type SideMenuProps = {
+  groups: NavGroup[];
+  /** Logo, lien vers l'accueil de l'espace. */
+  home: ReactNode;
+  /** Sous le logo. */
+  top?: ReactNode;
   /** Pastilles chargées en différé (nouvelles commandes…). */
-  badges: { newOrders?: Promise<number> };
-  /** Bas du menu (compte connecté), rendu côté serveur. */
+  badges: NavBadges;
   footer?: ReactNode;
 };
 
+/*
+ * Hauteurs qui suivent celle de la fenêtre : aérées sur un grand écran, serrées sur un
+ * portable (630 px), pour que toutes les sections restent visibles sans défiler.
+ */
+const FLUID =
+  "[--gap:clamp(8px,calc((100dvh-600px)*0.06+6px),22px)] [--item:clamp(34px,calc((100dvh-640px)*0.045+34px),44px)] [--pad:clamp(12px,calc((100dvh-630px)*0.055+12px),24px)]";
+
 /** Menu latéral, visible à partir des écrans larges (lg). */
-export function Sidebar({ storeCard, badges, footer }: SidebarProps) {
+export function SideMenu({ groups, home, top, badges, footer }: SideMenuProps) {
   return (
-    <aside className="sticky top-0 hidden h-dvh w-[260px] shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-sidebar px-3.5 py-5 lg:flex">
-      <Link href="/dashboard" className="px-2">
-        <Logo />
-      </Link>
+    <aside className={cn("sticky top-0 hidden h-dvh w-[264px] shrink-0 flex-col gap-(--gap) px-4 py-(--pad) lg:flex", FLUID)}>
+      <div className="flex h-9 shrink-0 items-center px-2.5">{home}</div>
 
-      {storeCard}
+      {top}
 
-      {/* Sur une route dynamique le chemin arrive à l'exécution : liens sans état actif en attendant. */}
-      <Suspense fallback={<NavLinks pathname={null} badges={badges} />}>
-        <CurrentNavLinks badges={badges} />
-      </Suspense>
+      <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-(--gap) overflow-y-auto px-4 [scrollbar-width:thin]">
+        {/* Sur une route dynamique le chemin arrive à l'exécution : liens sans état actif en attendant. */}
+        <Suspense fallback={<NavLinks pathname={null} groups={groups} badges={badges} />}>
+          <CurrentNavLinks groups={groups} badges={badges} />
+        </Suspense>
+      </div>
 
-      {footer ? <div className="mt-auto">{footer}</div> : null}
+      {footer}
     </aside>
   );
 }
 
-function CurrentNavLinks({ badges }: { badges: SidebarProps["badges"] }) {
-  return <NavLinks pathname={usePathname()} badges={badges} />;
+/** Menu du vendeur. La carte de la boutique et le compte sont rendus côté serveur. */
+export function Sidebar({ storeCard, badges, footer }: { storeCard: ReactNode; badges: NavBadges; footer?: ReactNode }) {
+  const home = (
+    <Link href="/dashboard" aria-label="Boutiko, vue d'ensemble">
+      <Logo />
+    </Link>
+  );
+  return <SideMenu groups={navGroups} home={home} top={storeCard} badges={badges} footer={footer} />;
 }
 
-function NavLinks({ pathname, badges }: { pathname: string | null; badges: SidebarProps["badges"] }) {
-  return (
-    <>
-      {sidebarNav.map((group) => (
-      <nav key={group.label} aria-label={group.label} className="flex flex-col gap-0.5">
-        <span className="px-2.5 pb-1.5 text-xs font-medium text-ink-muted">{group.label}</span>
-        {group.items.map((item) => {
-          const active = pathname !== null && isActive(pathname, item.href);
-          const badge = item.badgeKey ? badges[item.badgeKey] : undefined;
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              target={item.external ? "_blank" : undefined}
-              // Lien qui redirige vers un autre domaine (la boutique) : pas de préchargement.
-              prefetch={item.external ? false : undefined}
-              className={cn(
-                "pressable flex h-10 items-center gap-2.5 rounded-[8px] px-2.5 text-sm",
-                active ? "bg-[#ececee] font-semibold text-ink" : "font-medium text-ink-soft hover:bg-subtle hover:text-ink",
-              )}
-            >
-              <Icon aria-hidden className={cn("size-[18px]", active && "text-brand")} strokeWidth={1.8} />
-              {item.label}
-              {badge ? (
-                <CountBadge promise={badge} className="ml-auto rounded-full bg-accent px-1.5 text-[11px] font-bold text-accent-ink" />
-              ) : null}
-            </Link>
-          );
-        })}
-      </nav>
-    ))}
-    </>
-  );
+type NavLinksProps = Pick<SideMenuProps, "groups" | "badges">;
+
+function CurrentNavLinks(props: NavLinksProps) {
+  return <NavLinks pathname={usePathname()} {...props} />;
+}
+
+function NavLinks({ pathname, groups, badges }: NavLinksProps & { pathname: string | null }) {
+  return groups.map((group) => (
+    <nav key={group.label} aria-label={group.label} className="flex flex-col gap-px">
+      <span aria-hidden className="px-3.5 pb-1 text-[12.5px] leading-[1.35] font-semibold text-ink-muted">
+        {group.label}
+      </span>
+      {group.items.map((item) => {
+        const active = pathname !== null && isActive(pathname, item.href);
+        const Icon = item.icon;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "pressable flex h-(--item) shrink-0 items-center gap-3 rounded-[15px] px-3.5 text-[14.5px] font-semibold",
+              active ? "bg-dark text-white" : "text-ink-soft hover:bg-tint-strong/60 hover:text-ink",
+            )}
+          >
+            <Icon aria-hidden className="size-5" strokeWidth={1.8} />
+            <span className="flex-1">{item.label}</span>
+            <CountBadge
+              name={item.badge}
+              badges={badges}
+              className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-accent px-1.5 text-xs font-bold text-accent-ink"
+            />
+          </Link>
+        );
+      })}
+    </nav>
+  ));
 }

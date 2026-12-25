@@ -1,99 +1,95 @@
 "use client";
 
-import { useState } from "react";
-import { ImagePlus, Loader2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { ImagePlus } from "lucide-react";
+import { Button, LoadingDots } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { squareImage } from "@/lib/image";
-import { createClient } from "@/lib/supabase/client";
+import { IMAGE_TYPES, uploadSquareImage } from "@/lib/upload-image";
 
-/** Image de couverture carrée : réduite sur le téléphone puis envoyée. */
-export function CoverPicker({
-  storeId,
-  value,
-  onChange,
-}: {
-  storeId: string;
-  value: string | null;
-  onChange: (url: string | null) => void;
-}) {
+type CoverPickerProps = { storeId: string; value: string | null; onChange: (url: string | null) => void };
+
+/** Image de couverture carrée : réduite sur l'appareil puis envoyée. */
+export function CoverPicker({ storeId, value, onChange }: CoverPickerProps) {
+  const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string>();
 
   async function onFile(file: File | undefined) {
     if (!file) return;
     setError(undefined);
-    if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) {
-      setError("Choisissez une image JPG, PNG ou WebP.");
-      return;
-    }
     setUploading(true);
-    try {
-      const blob = await squareImage(file, 1080);
-      const ext = blob.type === "image/webp" ? "webp" : "jpg";
-      const path = `${storeId}/products/${crypto.randomUUID()}.${ext}`;
-      const bucket = createClient().storage.from("public-assets");
-      const { error } = await bucket.upload(path, blob, { contentType: blob.type, cacheControl: "31536000" });
-      if (error) throw error;
-      onChange(bucket.getPublicUrl(path).data.publicUrl);
-    } catch {
-      setError("Envoi impossible. Vérifiez votre connexion puis réessayez.");
-    } finally {
-      setUploading(false);
-    }
+    const res = await uploadSquareImage(file, `${storeId}/products/`, 1080);
+    setUploading(false);
+    if ("url" in res) onChange(res.url);
+    else setError(res.error);
   }
 
+  const pick = () => input.current?.click();
+
   return (
-    <div className="flex items-start gap-4">
-      <label
+    <div className="flex items-center gap-[18px]">
+      <button
+        type="button"
+        onClick={pick}
+        disabled={uploading}
+        // Le bouton d'à côté fait la même chose : inutile de s'arrêter deux fois au clavier.
+        tabIndex={-1}
+        aria-hidden
         className={cn(
-          "pressable relative flex size-[104px] shrink-0 cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-card border border-dashed border-line-strong bg-sidebar text-ink-muted hover:border-brand hover:text-brand has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand",
-          value && "border-solid",
-          uploading && "pointer-events-none",
+          "pressable relative flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-[22px] lg:size-[124px]",
+          value ? "bg-tint" : "border-[1.5px] border-dashed border-field bg-canvas text-ink-muted hover:border-brand hover:text-brand",
         )}
       >
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={value} alt="" className="absolute inset-0 size-full object-cover motion-safe:animate-fade-in" />
         ) : (
-          <>
-            <ImagePlus aria-hidden className="size-6" strokeWidth={1.7} />
-            <span className="text-xs font-semibold">Image</span>
-          </>
+          <ImagePlus className="size-7" strokeWidth={1.6} />
         )}
         {uploading ? (
-          <span className="absolute inset-0 flex items-center justify-center bg-white/80">
-            <Loader2 aria-hidden className="size-6 animate-spin text-brand" />
+          <span className="absolute inset-0 flex items-center justify-center bg-white/85 text-brand">
+            <LoadingDots />
           </span>
         ) : null}
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="sr-only"
-          aria-label={value ? "Changer l'image" : "Ajouter une image"}
-          onChange={(e) => {
-            void onFile(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
-      </label>
-      <div className="flex min-w-0 flex-col gap-1 pt-1">
-        <span className="text-sm font-medium">Image de couverture</span>
-        <span className="text-[13px] leading-snug text-ink-muted">
-          Carrée de préférence : c&apos;est elle qui donne envie de cliquer.
-        </span>
-        {value && !uploading ? (
-          <button
-            type="button"
-            onClick={() => onChange(null)}
-            className="pressable -ml-1 h-8 w-fit rounded-[8px] px-1 text-[13px] font-medium text-ink-muted hover:text-ink"
-          >
-            Retirer l&apos;image
-          </button>
-        ) : null}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept={IMAGE_TYPES}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(e) => {
+          void onFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      <div className="flex min-w-0 flex-col items-start gap-2.5">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-sm font-semibold">Image de couverture</span>
+          <span className={cn("text-sm text-pretty text-ink-muted", value && "max-sm:hidden")}>Carrée de préférence&nbsp;: c&apos;est elle qui donne envie de cliquer.</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button variant="secondary" className="h-11 px-[18px] text-sm" onClick={pick} disabled={uploading}>
+            <ImagePlus aria-hidden strokeWidth={2} />
+            {value ? (
+              <span>
+                Changer<span className="max-sm:sr-only"> l&apos;image</span>
+              </span>
+            ) : (
+              "Ajouter une image"
+            )}
+          </Button>
+          {value && !uploading ? (
+            <Button variant="ghost" className="h-11 px-3.5 text-sm" onClick={() => onChange(null)}>
+              Retirer
+            </Button>
+          ) : null}
+        </div>
         {error ? (
-          <span role="alert" className="text-[13px] text-danger">
+          <p role="alert" className="text-[13.5px] font-medium text-danger">
             {error}
-          </span>
+          </p>
         ) : null}
       </div>
     </div>

@@ -1,151 +1,112 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Search } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/cn";
-import { formatMoney } from "@/lib/format";
-import { PRODUCT_TYPES, type ProductType } from "@/lib/products";
-import { createClient } from "@/lib/supabase/server";
-import { ProductModeration } from "./product-moderation";
+import { Package, Search, X } from "lucide-react";
+import { Page, PageHeader } from "@/components/dashboard/page";
+import { ButtonLink } from "@/components/ui/button";
+import { EmptyState, SkeletonCard } from "@/components/ui/empty-state";
+import { LinkPending } from "@/components/ui/link-pending";
+import { Pager } from "@/components/ui/pager";
+import { PillNav } from "@/components/ui/pill-nav";
+import { SearchField } from "@/components/ui/search-field";
+import { ADMIN_MAX, adminDates, listAdminProducts } from "@/lib/admin-data";
+import type { ProductStatus } from "@/lib/products";
+import { ProductGrid } from "./product-review";
+import { toReviewItem } from "./review-item";
 
 export const metadata: Metadata = { title: "Produits" };
 
-type Row = {
-  id: string;
-  name: string;
-  slug: string;
-  type: ProductType;
-  status: string;
-  cover_url: string | null;
-  summary: string | null;
-  price_amount: number;
-  compare_at_amount: number | null;
-  currency: string;
-  created_at: string;
-  published_at: string | null;
-  store_id: string;
-  store_name: string;
-  store_slug: string;
-  store_status: string;
-  owner_email: string | null;
-  sales: number;
-};
+const PATH = "/admin/produits";
+const PER_PAGE = 24;
 
-const VIEWS = [
+const VIEWS: { key: string; label: string; status: ProductStatus | null }[] = [
   { key: "en-ligne", label: "En ligne", status: "published" },
   { key: "brouillons", label: "Brouillons", status: "draft" },
   { key: "tous", label: "Tous", status: null },
-] as const;
+];
 
 export default function AdminProductsPage(props: PageProps<"/admin/produits">) {
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-bold tracking-[-0.02em]">Produits</h1>
-      <Suspense fallback={<div aria-hidden className="h-[320px] rounded-panel bg-subtle" />}>
-        <List {...props} />
+    <Page>
+      <PageHeader title="Produits" description="Touchez un produit pour voir ce qu'il contient." bell={false} />
+      <Suspense fallback={<ProductsSkeleton />}>
+        <Products {...props} />
       </Suspense>
-    </div>
+    </Page>
   );
 }
 
-async function List({ searchParams }: PageProps<"/admin/produits">) {
+const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+
+async function Products({ searchParams }: PageProps<"/admin/produits">) {
   const sp = await searchParams;
   const view = VIEWS.find((v) => v.key === sp.vue) ?? VIEWS[0];
-  const q = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
-  const store = typeof sp.boutique === "string" && /^[0-9a-f-]{36}$/i.test(sp.boutique) ? sp.boutique : null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_products", { p_search: q || null, p_status: view.status, p_store: store, p_limit: 300 });
-  if (error) return <p className="text-sm text-danger">Liste indisponible : {error.message}</p>;
-  const rows = (data ?? []) as Row[];
-  const href = (v: string) => {
-    const p = new URLSearchParams();
-    if (v !== "en-ligne") p.set("vue", v);
-    if (q) p.set("q", q);
-    if (store) p.set("boutique", store);
-    const s = p.toString();
-    return `/admin/produits${s ? `?${s}` : ""}`;
+  const q = str(sp.q).trim().slice(0, 80);
+  const store = /^[0-9a-f-]{36}$/i.test(str(sp.boutique)) ? str(sp.boutique) : "";
+  const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
+  const products = await listAdminProducts({ search: q, status: view.status, storeId: store || null });
+  const dates = adminDates();
+
+  const href = (change: { vue?: string; q?: string; boutique?: string; page?: number }) => {
+    const now = { vue: view.key, q, boutique: store, page: 1, ...change };
+    const params = new URLSearchParams();
+    if (now.vue !== VIEWS[0].key) params.set("vue", now.vue);
+    if (now.q) params.set("q", now.q);
+    if (now.boutique) params.set("boutique", now.boutique);
+    if (now.page > 1) params.set("page", String(now.page));
+    const qs = params.toString();
+    return `${PATH}${qs ? `?${qs}` : ""}`;
   };
-  const fmt = (iso: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
+  const keep = { ...(view === VIEWS[0] ? {} : { vue: view.key }), ...(store ? { boutique: store } : {}) };
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        {VIEWS.map((v) => (
-          <Link
-            key={v.key}
-            href={href(v.key)}
-            className={cn("flex h-9 items-center rounded-full border px-3.5 text-[13px] font-semibold", v.key === view.key ? "border-ink bg-ink text-white" : "border-line-strong text-ink-soft hover:bg-sidebar")}
-          >
-            {v.label}
-          </Link>
-        ))}
-        {store ? (
-          <Link href="/admin/produits" className="text-[13px] font-semibold text-brand-2">
-            {rows[0]?.store_name ? `Boutique : ${rows[0].store_name}` : "Une boutique"} · tout afficher
-          </Link>
-        ) : null}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <SearchField action={PATH} value={q} placeholder="Produit ou boutique" label="Rechercher un produit" keep={keep} clearHref={href({ q: "" })} className="lg:order-last lg:w-[320px]" />
+        <PillNav ariaLabel="Filtrer les produits" items={VIEWS.map((v) => ({ href: href({ vue: v.key }), label: v.label, active: v === view }))} />
       </div>
+      {store ? (
+        <Link href={href({ boutique: "" })} aria-label="Voir toutes les boutiques" className="pressable flex min-h-10 w-fit items-center gap-2 rounded-full bg-tint pr-2.5 pl-4 text-sm font-semibold text-brand hover:bg-tint-strong has-data-pending:opacity-60">
+          {products[0]?.storeName ?? "Une seule boutique"}
+          <X aria-hidden className="size-4" strokeWidth={2.4} />
+          <LinkPending />
+        </Link>
+      ) : null}
 
-      <form action="/admin/produits" className="relative">
-        {view.key !== "en-ligne" ? <input type="hidden" name="vue" value={view.key} /> : null}
-        {store ? <input type="hidden" name="boutique" value={store} /> : null}
-        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2 text-ink-muted" />
-        <input
-          type="search"
-          name="q"
-          defaultValue={q}
-          placeholder="Nom du produit ou de la boutique"
-          aria-label="Rechercher un produit"
-          className="h-11 w-full rounded-field border border-line-strong bg-white pr-3 pl-10 text-base focus:border-brand focus:outline-none"
-        />
-      </form>
-
-      {rows.length === 0 ? (
-        <p className="rounded-panel border border-dashed border-line-strong px-6 py-12 text-center text-sm text-ink-muted">Aucun produit.</p>
+      {products.length === 0 ? (
+        <EmptyState
+          icon={q ? Search : Package}
+          title={q ? "Aucun produit trouvé" : "Aucun produit ici"}
+          action={
+            q || store ? (
+              <ButtonLink href={`${PATH}?vue=tous`} variant="secondary">
+                Voir tous les produits
+              </ButtonLink>
+            ) : null
+          }
+        >
+          {q ? `Rien ne correspond à «\u00a0${q}\u00a0».` : null}
+        </EmptyState>
       ) : (
-        <ul className="flex flex-col divide-y divide-line rounded-card border border-line-strong">
-          {rows.map((p) => (
-            <li key={p.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
-              <div className="size-20 shrink-0 overflow-hidden rounded-card bg-tint">
-                {p.cover_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.cover_url} alt="" loading="lazy" className="size-full object-cover" />
-                ) : null}
-              </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="flex flex-wrap items-center gap-2">
-                  <strong className="text-[15px] leading-snug">{p.name}</strong>
-                  <Badge tone={p.status === "published" ? "success" : p.status === "draft" ? "warning" : "neutral"}>
-                    {p.status === "published" ? "En ligne" : p.status === "draft" ? "Brouillon" : "Supprimé"}
-                  </Badge>
-                  {p.store_status !== "active" ? <Badge tone="danger">Boutique suspendue</Badge> : null}
-                </span>
-                <span className="text-[13px] text-ink-muted">
-                  <Link href={`/admin/produits?boutique=${p.store_id}&vue=tous`} className="font-semibold text-ink-soft hover:underline">
-                    {p.store_name}
-                  </Link>{" "}
-                  · {p.owner_email} · {PRODUCT_TYPES[p.type]?.label ?? p.type}
-                </span>
-                <span className="text-[13px] tabular-nums">
-                  <strong>{formatMoney(Number(p.price_amount), p.currency)}</strong>
-                  {p.compare_at_amount && Number(p.compare_at_amount) > Number(p.price_amount) ? (
-                    <span className="ml-1.5 text-ink-muted line-through">{formatMoney(Number(p.compare_at_amount), p.currency)}</span>
-                  ) : null}
-                  <span className="text-ink-muted">
-                    {" "}
-                    · {Number(p.sales)} vente(s) · {p.published_at ? `en ligne depuis le ${fmt(p.published_at)}` : `créé le ${fmt(p.created_at)}`}
-                  </span>
-                </span>
-                {p.summary ? <p className="line-clamp-2 text-[13px] text-ink-soft">{p.summary}</p> : null}
-                <div className="pt-1">
-                  <ProductModeration id={p.id} storeSlug={p.store_slug} slug={p.slug} status={p.status} />
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ProductGrid products={products.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((p) => toReviewItem(p, dates))} showStatus={view.status === null} />
+          <Pager page={page} pages={Math.ceil(products.length / PER_PAGE)} href={(n) => href({ page: n })} className="px-1.5 pt-1" />
+          {products.length >= ADMIN_MAX ? <p className="px-1.5 text-sm text-ink-muted">Seuls les {ADMIN_MAX} produits les plus récents sont affichés. Pour les autres, passez par la recherche.</p> : null}
+        </>
       )}
     </>
+  );
+}
+
+function ProductsSkeleton() {
+  return (
+    <div aria-hidden className="flex flex-col gap-3 lg:gap-4">
+      <div className="h-12 rounded-full border border-line-strong bg-white" />
+      <div className="grid grid-cols-1 gap-3 lg:gap-4 xl:grid-cols-2">
+        {[0, 1, 2, 3].map((i) => (
+          <SkeletonCard key={i} className="h-[162px]" />
+        ))}
+      </div>
+    </div>
   );
 }

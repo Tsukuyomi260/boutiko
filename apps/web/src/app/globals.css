@@ -1,35 +1,48 @@
 @import "tailwindcss";
 
+/* Fenêtre basse (portable 13 pouces, barre de favoris…) : le menu latéral se resserre. */
+@custom-variant short (@media (max-height: 860px));
+
 /*
  * Boutiko — design tokens
  * Règles : aucune ombre portée, aucun soulèvement au survol.
- * La hiérarchie vient de la typographie, de l'espace et de bordures fines.
+ * La hiérarchie vient de la typographie, de l'espace, et de cartes blanches
+ * très arrondies posées sur un fond légèrement teinté.
  */
 @theme {
   /* Marque */
   --color-brand: #0d6a6a; /* principale — boutons, actions (texte blanc 6,4:1) */
   --color-brand-hover: #0a5656;
-  --color-brand-2: #048263; /* secondaire — liens, états actifs */
-  --color-accent: #06d6a0; /* vert vif — touches visibles, graphiques. Jamais de texte blanc dessus */
+  --color-brand-2: #0d6a6a; /* liens */
+  --color-brand-deep: #083f3f; /* aplats foncés dans les cartes de marque */
+  --color-brand-mark: #147676; /* filigrane, un ton au-dessus de la marque */
+  --color-on-brand: #d3efeb; /* texte secondaire posé sur la marque */
+  --color-accent: #06d6a0; /* vert vif — touches visibles. Jamais de texte blanc dessus */
+  --color-accent-hover: #2be3b4;
   --color-accent-ink: #053b33; /* texte posé sur le vert vif */
-  --color-tint: #e6fbf6; /* fond léger — badges, sélection */
+  --color-tint: #e6f5f1; /* fond léger — icônes, sélection */
+  --color-tint-strong: #d6e8e5; /* même teinte, un cran plus présente */
+  --color-bar: #c3dad7; /* barres discrètes des graphiques */
 
-  /* Neutres */
+  /* Neutres, légèrement teintés vers la marque */
+  --color-canvas: #f3f6f5; /* fond du tableau de bord */
+  --color-dark: #0c2626; /* élément actif : menu, onglets, bulles */
   --color-ink: #171717; /* texte principal */
-  --color-ink-soft: #4b5563; /* texte secondaire sur fond gris */
-  --color-ink-muted: #6b7280; /* texte secondaire sur fond blanc */
-  --color-line: #eeeeef; /* séparateurs */
-  --color-line-strong: #e2e2e4; /* bordures de champs et cartes */
-  --color-subtle: #f6f6f7; /* cartes plates grises */
-  --color-sidebar: #fafafa;
+  --color-ink-soft: #3f4b4a; /* texte secondaire */
+  --color-ink-muted: #5c6b6a; /* texte discret (≥ 4,9:1 sur les fonds clairs) */
+  --color-line: #edf2f1; /* séparateurs, survols */
+  --color-line-strong: #e3e9e7; /* bordures de cartes */
+  --color-field: #d3dbd9; /* bordures de champs et de boutons secondaires */
+  --color-subtle: #eff3f2; /* pistes, pastilles neutres */
 
-  /* États */
-  --color-success: #0d6a6a;
-  --color-success-bg: #e6fbf6;
-  --color-warning: #93370d;
-  --color-warning-bg: #fef6e7;
-  --color-danger: #b42318;
-  --color-danger-bg: #fef3f2;
+  /* États : toujours avec une icône ou un mot, jamais la couleur seule */
+  --color-success: #0a5c44;
+  --color-success-bg: #e1f5ed;
+  --color-warning: #7a4b00;
+  --color-warning-bg: #fdf1d8;
+  --color-danger: #a3261b;
+  --color-danger-hover: #861d14;
+  --color-danger-bg: #fceae8;
 
   /* Animations (désactivées si l'utilisateur préfère réduire les animations : préfixe motion-safe) */
   --animate-pop: pop 220ms cubic-bezier(0.2, 0.9, 0.3, 1.35);
@@ -42,6 +55,7 @@
   --animate-fade-in: fade-in 240ms ease-out both;
   --animate-slide-in: slide-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
   --animate-sheet-up: sheet-up 340ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  --animate-pin: pin 2.8s ease-in-out infinite both;
 
   @keyframes pop {
     0% { transform: scale(0.55); opacity: 0; }
@@ -88,11 +102,16 @@
     0%, 100% { opacity: 1; }
     50% { opacity: 0; }
   }
+  /* Un chiffre du code secret : vide, tapé, puis effacé. */
+  @keyframes pin {
+    0%, 100% { background-color: var(--color-field); transform: scale(0.82); }
+    14%, 82% { background-color: var(--color-brand); transform: scale(1); }
+  }
 
-  /* Rayons */
-  --radius-field: 10px;
-  --radius-card: 14px;
-  --radius-panel: 18px;
+  /* Rayons : généreux partout, boutons en pilule */
+  --radius-field: 16px;
+  --radius-card: 24px;
+  --radius-panel: 30px;
 }
 
 /*
@@ -134,6 +153,11 @@
     @apply bg-white font-sans text-ink antialiased;
   }
 
+  /* Les espaces de Plus Jakarta Sans sont étroits, et nos titres resserrés : sans ça, les mots se touchent. */
+  * {
+    word-spacing: 0.06em;
+  }
+
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-brand;
   }
@@ -152,7 +176,7 @@
     margin-top: 0.9em;
   }
   .rich-content h2 {
-    @apply text-[22px] leading-tight font-bold tracking-[-0.02em];
+    @apply text-[23px] leading-tight font-semibold tracking-[-0.03em];
     margin-top: 1.4em;
   }
   .rich-content h3 {
@@ -170,7 +194,8 @@
     -webkit-box-decoration-break: clone;
   }
   .rich-content a {
-    @apply font-medium text-brand-2 underline decoration-brand-2/40 underline-offset-[3px];
+    @apply font-medium underline underline-offset-[3px];
+    color: var(--store, var(--color-brand));
   }
   .rich-content ul,
   .rich-content ol {
@@ -183,22 +208,24 @@
     list-style: decimal;
   }
   .rich-content li::marker {
-    @apply font-semibold text-brand-2;
+    @apply font-semibold;
+    color: var(--store, var(--color-brand));
   }
   .rich-content li > p {
     margin: 0;
   }
   .rich-content blockquote {
-    @apply rounded-r-[12px] border-l-[3px] border-brand bg-tint/60 px-4 py-3 text-ink-soft;
+    @apply rounded-[18px] px-5 py-4 text-ink-soft;
+    background: var(--store-tint, var(--color-tint));
   }
   .rich-content hr {
     @apply my-6 border-0 border-t border-line-strong;
   }
   .rich-content img {
-    @apply h-auto w-full rounded-card;
+    @apply h-auto w-full rounded-[20px];
   }
   .rich-content [data-video-embed] {
-    @apply relative aspect-video w-full overflow-hidden rounded-card bg-ink;
+    @apply relative aspect-video w-full overflow-hidden rounded-[20px] bg-ink;
   }
   .rich-content [data-video-embed] iframe {
     @apply absolute inset-0 size-full border-0;
@@ -210,6 +237,52 @@
   .rich-content p.is-editor-empty:first-child::before {
     @apply pointer-events-none float-left h-0 text-ink-muted;
     content: attr(data-placeholder);
+  }
+}
+
+/*
+ * Page de connexion : l'illustration suit la place disponible, pour que le formulaire
+ * et le titre restent entiers même dans une fenêtre basse ou sur un petit téléphone.
+ */
+@layer utilities {
+  @media (max-height: 880px), (max-width: 1180px) {
+    .login-scene { scale: 0.86; }
+  }
+  @media (max-height: 780px) {
+    .login-scene { scale: 0.72; }
+  }
+  @media (max-height: 690px) {
+    .login-scene { scale: 0.64; }
+    .login-title { gap: 8px; padding-top: 32px; }
+    .login-title h2 { font-size: 34px; }
+  }
+  @media (max-height: 600px) {
+    .login-scene { scale: 0.58; }
+  }
+  @media (max-height: 560px) {
+    .login-scene { scale: 0.52; }
+  }
+  /* Téléphone bas (clavier de navigation, barre d'adresse) : carte réduite, sans la notification. */
+  @media (max-height: 640px) and (max-width: 1023px) {
+    .login-intro { height: 228px; }
+    .login-intro-title { margin-top: 14px; font-size: 22px; }
+    .login-intro-sale { display: none; }
+  }
+}
+
+/* Accueil : titre et illustration à la taille de la fenêtre (ordinateur). */
+@layer utilities {
+  @media (min-width: 1024px) {
+    .hero-title { font-size: clamp(42px, min(5vw, 8.6vh), 70px); }
+  }
+  @media (max-height: 780px), (max-width: 1279px) {
+    .hero-scene { scale: 0.88; }
+  }
+  @media (max-height: 690px), (max-width: 1140px) {
+    .hero-scene { scale: 0.76; }
+  }
+  @media (max-height: 600px) {
+    .hero-scene { scale: 0.68; }
   }
 }
 

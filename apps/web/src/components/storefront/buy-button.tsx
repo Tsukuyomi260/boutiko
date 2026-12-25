@@ -24,7 +24,7 @@ export function BuyButton(props: Common & ({ href: string } | { type: "submit" |
   };
 
   const cls = cn(
-    "buy-btn pressable flex h-[54px] w-full items-center justify-center gap-2 rounded-[12px] px-5 text-base font-bold text-white transition-[filter] hover:brightness-110 disabled:opacity-90",
+    "buy-btn pressable flex h-14 w-full items-center justify-center gap-2.5 rounded-full px-6 text-[16.5px] font-bold text-white transition-[filter] hover:brightness-110 disabled:opacity-90",
     props.className,
   );
   const content = (

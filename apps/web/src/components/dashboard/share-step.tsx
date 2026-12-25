@@ -16,7 +16,7 @@ export function ShareStep({ url, name }: { url: string; name: string }) {
   const [state, setState] = useState<ButtonState>("idle");
 
   async function share() {
-    const done = await shareLink(url, `${name} : payez ici en Mobile Money ou par carte 👉`);
+    const done = await shareLink(url, `${name} : payez ici par Mobile Money 👉`);
     if (!done) return;
     setState("loading");
     await markLinkShared().catch(() => {});
@@ -26,7 +26,7 @@ export function ShareStep({ url, name }: { url: string; name: string }) {
   }
 
   return (
-    <Button size="sm" variant="accent" state={state} onClick={() => void share()} className="shrink-0">
+    <Button size="sm" state={state} onClick={() => void share()} className="shrink-0">
       <Share2 aria-hidden strokeWidth={2.2} />
       Partager
     </Button>

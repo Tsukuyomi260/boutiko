@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { fromStoredPricing, type ProductStatus, type ProductType } from "@/lib/products";
 import { getMyStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
+import { EditorSkeleton } from "../_components/editor-skeleton";
 import { ProductEditor, type EditableProduct } from "./product-editor";
 
 export const metadata: Metadata = { title: "Modifier le produit" };
@@ -12,17 +13,15 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export default function EditProductPage({ params }: PageProps<"/dashboard/produits/[id]">) {
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[1100px] flex-col lg:min-h-0 lg:px-8">
-      <Suspense fallback={<div aria-hidden className="h-[60px] border-b border-line lg:border-0" />}>
-        <EditorLoader params={params} />
-      </Suspense>
-    </div>
+    <Suspense fallback={<EditorSkeleton title="Produit" icon="back" />}>
+      <EditorLoader params={params} />
+    </Suspense>
   );
 }
 
 async function EditorLoader({ params }: { params: PageProps<"/dashboard/produits/[id]">["params"] }) {
-  const { id } = await params;
-  if (!UUID_RE.test(id)) notFound();
+  const { id: productId } = await params;
+  if (!UUID_RE.test(productId)) notFound();
 
   const store = await getMyStore();
   if (!store) redirect("/creer-boutique");
@@ -33,7 +32,7 @@ async function EditorLoader({ params }: { params: PageProps<"/dashboard/produits
     .select(
       "id, type, status, name, slug, summary, description, cover_url, price_amount, compare_at_amount, currency, external_url, delivery_instructions, page_bg_color",
     )
-    .eq("id", id)
+    .eq("id", productId)
     .eq("store_id", store.id)
     .neq("status", "archived")
     .maybeSingle();
@@ -78,10 +77,6 @@ async function EditorLoader({ params }: { params: PageProps<"/dashboard/produits
     })),
   };
 
-  return (
-    <ProductEditor
-      product={product}
-      store={{ id: store.id, slug: store.slug, currency: store.currency }}
-    />
-  );
+  const { id, slug, name, currency, logoUrl, accentColor, bgColor, buyButtonStyle } = store;
+  return <ProductEditor product={product} store={{ id, slug, name, currency, logoUrl, accentColor, bgColor, buyButtonStyle }} />;
 }

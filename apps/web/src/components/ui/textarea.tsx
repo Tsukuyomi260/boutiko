@@ -2,13 +2,16 @@
 
 import { useId } from "react";
 import { cn } from "@/lib/cn";
+import { LabelText } from "./field";
 
 type TextAreaProps = {
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
-  /** Limite de caractères, affichée en compteur. */
+  /** Ajoute « (facultatif) » au libellé. */
+  optional?: boolean;
+  /** Limite de caractères ; le compteur apparaît quand on s'en approche. */
   max?: number;
   rows?: number;
   error?: string;
@@ -18,14 +21,21 @@ type TextAreaProps = {
 };
 
 /** Zone de texte avec libellé, compteur et message d'erreur reliés. */
-export function TextArea({ label, value, onChange, placeholder, max, rows = 4, error, hint, className, autoFocus }: TextAreaProps) {
+export function TextArea({ label, value, onChange, placeholder, optional, max, rows = 4, error, hint, className, autoFocus }: TextAreaProps) {
   const id = useId();
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
+    <div className={cn("flex flex-col gap-2", className)}>
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className="text-sm font-semibold">
+          <LabelText optional={optional}>{label}</LabelText>
+        </label>
+        {max && value.length > max * 0.6 ? (
+          <span className="shrink-0 text-[13px] text-ink-muted">
+            {value.length} / {max}
+          </span>
+        ) : null}
+      </div>
       <textarea
         id={id}
         rows={rows}
@@ -36,26 +46,17 @@ export function TextArea({ label, value, onChange, placeholder, max, rows = 4, e
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className="w-full resize-none rounded-field border border-line-strong bg-white px-3 py-2.5 text-base leading-relaxed text-ink transition-colors placeholder:text-ink-muted hover:border-[#c9c9cd] focus:border-brand focus:outline-none focus-visible:outline-none aria-invalid:border-danger"
+        className="w-full resize-none rounded-field border-[1.5px] border-field bg-white px-[18px] py-3.5 text-base leading-relaxed text-ink transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-ink-muted focus:border-brand focus:ring-4 focus:ring-brand/14 focus-visible:outline-none aria-invalid:border-danger aria-invalid:focus:ring-danger/14"
       />
-      <div className="flex justify-between gap-3">
-        {error ? (
-          <span id={`${id}-error`} className="text-[13px] text-danger">
-            {error}
-          </span>
-        ) : hint ? (
-          <span id={`${id}-hint`} className="text-[13px] text-ink-muted">
-            {hint}
-          </span>
-        ) : (
-          <span />
-        )}
-        {max ? (
-          <span className="shrink-0 text-xs text-ink-muted tabular-nums">
-            {value.length}/{max}
-          </span>
-        ) : null}
-      </div>
+      {error ? (
+        <p id={`${id}-error`} className="text-[13.5px] font-medium text-danger">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={`${id}-hint`} className="text-[13.5px] text-ink-muted">
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }

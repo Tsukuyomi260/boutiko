@@ -12,7 +12,7 @@ type StoreAvatarProps = {
 
 /** Logo de la boutique, ou ses initiales sur sa couleur. */
 export function StoreAvatar({ name, logoUrl, color = "#171717", size = 44, className }: StoreAvatarProps) {
-  const radius = Math.round(size * 0.24);
+  const radius = Math.round(size * 0.33);
   if (logoUrl) {
     return (
       // Image déjà réduite à l'envoi : pas besoin de next/image ici.
@@ -22,7 +22,7 @@ export function StoreAvatar({ name, logoUrl, color = "#171717", size = 44, class
         alt=""
         width={size}
         height={size}
-        className={cn("shrink-0 border border-line object-cover", className)}
+        className={cn("shrink-0 border border-line-strong object-cover", className)}
         style={{ width: size, height: size, borderRadius: radius }}
       />
     );
@@ -31,7 +31,7 @@ export function StoreAvatar({ name, logoUrl, color = "#171717", size = 44, class
     <span
       aria-hidden
       className={cn("flex shrink-0 items-center justify-center font-bold text-white", className)}
-      style={{ width: size, height: size, borderRadius: radius, background: color, fontSize: Math.round(size * 0.36) }}
+      style={{ width: size, height: size, borderRadius: radius, background: color, fontSize: Math.round(size * 0.38) }}
     >
       {initials(name || "Boutique")}
     </span>

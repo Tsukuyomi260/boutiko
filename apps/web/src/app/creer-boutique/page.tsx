@@ -1,68 +1,58 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { LogoMark } from "@/components/ui/logo";
+import { WizardSkeleton } from "@/components/wizard";
 import { requireUser } from "@/lib/auth";
 import { DEFAULT_COUNTRY, DEFAULT_STORE_COLOR, findCountry } from "@/lib/countries";
-import { getMyProfile, getMyStore } from "@/lib/store";
-import { StoreWizard, type WizardStep } from "./wizard";
+import { getMyProfile, getMyStore, hasProducts } from "@/lib/store";
+import { DONE_KEY, STEP_KEYS } from "./steps";
+import { StoreWizard } from "./wizard";
 
 export const metadata: Metadata = {
   title: "Créer ma boutique",
   robots: { index: false },
 };
 
-export default function CreateStorePage({ searchParams }: PageProps<"/creer-boutique">) {
+type Props = Pick<PageProps<"/creer-boutique">, "searchParams">;
+
+export default function CreateStorePage({ searchParams }: Props) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">
-      <Suspense fallback={<WizardSkeleton />}>
-        <WizardLoader searchParams={searchParams} />
-      </Suspense>
-    </main>
+    <Suspense fallback={<WizardSkeleton lead={<LogoMark size={40} />} title="Créer ma boutique" />}>
+      <Loader searchParams={searchParams} />
+    </Suspense>
   );
 }
 
-async function WizardLoader({ searchParams }: { searchParams: PageProps<"/creer-boutique">["searchParams"] }) {
-  await requireUser();
-  const [store, profile, params] = await Promise.all([getMyStore(), getMyProfile(), searchParams]);
-  const etape = typeof params.etape === "string" ? params.etape : undefined;
+async function Loader({ searchParams }: Props) {
+  const user = await requireUser();
+  const [store, { fullName }, { etape }] = await Promise.all([getMyStore(), getMyProfile(), searchParams]);
+  const asked = STEP_KEYS.indexOf(String(etape)) + 1;
+  const finished = etape === DONE_KEY;
+  // Boutique déjà créée : on ne revient ici que par un rechargement, avant le premier produit.
+  if (store && ((!asked && !finished) || (await hasProducts(store.id)))) redirect("/dashboard");
 
-  let step: WizardStep = 1;
-  if (store) {
-    // Boutique déjà créée : on ne reprend que les étapes de finition, sinon tableau de bord.
-    if (etape === "3") step = 3;
-    else if (etape === "4") step = 4;
-    else if (etape === "fin") step = "done";
-    else redirect("/dashboard");
-  } else if (profile.fullName) {
-    step = 2;
-  }
+  // Sans boutique, toujours la première étape : le pays, qui fixe la devise, n'est pas encore enregistré.
+  const start = store ? asked || STEP_KEYS.length : 1;
+  // Pays proposé : celui de la connexion (en-tête posé par Vercel).
+  const country = findCountry(store?.country) ?? findCountry((await headers()).get("x-vercel-ip-country"));
 
   return (
     <StoreWizard
-      initialStep={step}
+      start={start}
+      finished={finished && Boolean(store)}
       initial={{
         storeId: store?.id ?? null,
-        fullName: profile.fullName ?? "",
-        country: findCountry(store?.country) ? store!.country! : DEFAULT_COUNTRY,
+        email: user.email,
+        fullName: fullName ?? "",
+        country: country?.code ?? DEFAULT_COUNTRY,
         name: store?.name ?? "",
-        slug: store?.slug ?? "",
+        slug: store?.slug ?? null,
+        description: store?.description ?? "",
         accentColor: store?.accentColor.toUpperCase() ?? DEFAULT_STORE_COLOR,
         logoUrl: store?.logoUrl ?? null,
-        description: store?.description ?? "",
       }}
     />
-  );
-}
-
-function WizardSkeleton() {
-  return (
-    <div aria-hidden className="flex flex-col gap-3.5 px-4 pt-4">
-      <div className="h-8" />
-      <div className="grid grid-cols-4 gap-1.5">
-        {Array.from({ length: 4 }, (_, i) => (
-          <span key={i} className="h-1 rounded-full bg-line-strong" />
-        ))}
-      </div>
-    </div>
   );
 }

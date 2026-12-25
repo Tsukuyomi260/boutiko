@@ -7,19 +7,28 @@ import { cn } from "@/lib/cn";
 
 type Size = "sm" | "md" | "lg";
 
-/** Copie un lien ; la coche se dessine pendant 2 s. */
+/** Copie un lien (ou un code) ; la coche se dessine pendant 2 s. */
 export function CopyButton({
   value,
   label = "Copier",
+  ariaLabel,
+  copied = "Lien copié",
   size = "md",
   variant = "secondary",
+  compact,
   className,
   onDone,
 }: {
   value: string;
+  /** Petit téléphone (moins de 380 px) : l'icône seule. Prévoir `ariaLabel`. */
+  compact?: boolean;
   /** Appelé après la copie. */
   onDone?: () => void;
   label?: string;
+  /** Si le texte du bouton ne suffit pas à dire ce qu'il fait. */
+  ariaLabel?: string;
+  /** Annoncé après la copie aux lecteurs d'écran. */
+  copied?: string;
   size?: Size;
   variant?: "primary" | "secondary" | "ghost" | "accent";
   className?: string;
@@ -49,11 +58,11 @@ export function CopyButton({
   }
 
   return (
-    <Button variant={variant} size={size} state={state} onClick={() => void copy()} className={className}>
+    <Button variant={variant} size={size} state={state} onClick={() => void copy()} aria-label={ariaLabel} className={cn(className, compact && "max-[379px]:w-10 max-[379px]:px-0")}>
       <Copy aria-hidden strokeWidth={2} />
-      {label}
+      {compact ? <span className="max-[379px]:hidden">{label}</span> : label}
       <span className="sr-only" aria-live="polite">
-        {state === "success" ? "Lien copié" : ""}
+        {state === "success" ? copied : ""}
       </span>
     </Button>
   );

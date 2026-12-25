@@ -1,46 +1,48 @@
 import { cn } from "@/lib/cn";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatMoneyShort } from "@/lib/format";
 import { discountPercent } from "@/lib/products";
 
-/** Prix payé en grand, prix de base barré et pastille de réduction. */
-export function Price({
-  base,
-  promo,
-  currency,
-  size = "md",
-  className,
-}: {
+type PriceProps = {
   base: number;
   promo: number | null;
   currency: string;
   size?: "sm" | "md" | "lg";
+  /** « 4 500 F » au lieu de « 4 500 F CFA » : grilles étroites. */
+  short?: boolean;
+  /** Pastille « −40 % ». */
+  discount?: boolean;
   className?: string;
-}) {
+};
+
+/** « −40 % » */
+export function DiscountPill({ base, promo, className }: { base: number; promo: number; className?: string }) {
+  return (
+    <span className={cn("inline-flex h-[26px] items-center rounded-full bg-accent px-2.5 text-[13px] font-bold whitespace-nowrap text-accent-ink", className)}>
+      −{discountPercent(base, promo)} %
+    </span>
+  );
+}
+
+/** Prix payé en grand, prix de base barré et pastille de réduction. */
+export function Price({ base, promo, currency, size = "md", short, discount = true, className }: PriceProps) {
   const hasPromo = promo != null && promo < base;
   const paid = hasPromo ? promo : base;
   return (
-    <span className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", className)}>
+    <span className={cn("flex flex-wrap items-center gap-x-2.5 gap-y-1", size === "sm" && "gap-x-2", className)}>
       <span
         className={cn(
-          "font-bold tabular-nums tracking-[-0.02em] text-ink",
-          size === "lg" ? "text-[28px] leading-none" : size === "md" ? "text-lg leading-tight" : "text-[15px]",
+          "font-bold tracking-[-0.03em] text-ink",
+          size === "lg" ? "text-[30px] leading-tight @max-xs:text-[23px]" : size === "md" ? "text-[22px] leading-tight" : "text-base",
         )}
       >
-        {paid ? formatMoney(paid, currency) : "Gratuit"}
+        {paid ? (short ? formatMoneyShort : formatMoney)(paid, currency) : "Gratuit"}
       </span>
       {hasPromo ? (
         <>
-          <span className={cn("text-ink-muted tabular-nums line-through", size === "lg" ? "text-base" : "text-[13px]")}>
-            {formatMoney(base, currency)}
+          <span className={cn("text-ink-muted line-through", size === "lg" ? "text-[17px] @max-xs:text-sm" : size === "md" ? "text-base" : "text-[13.5px]")}>
+            {formatMoneyShort(base, currency)}
           </span>
-          <span
-            className={cn(
-              "rounded-full bg-accent font-bold text-accent-ink tabular-nums",
-              size === "sm" ? "px-1.5 text-[11px] leading-[18px]" : "px-2 text-xs leading-[22px]",
-            )}
-          >
-            −{discountPercent(base, promo)} %
-          </span>
+          {discount ? <DiscountPill base={base} promo={promo} className={size === "sm" ? "h-5 px-1.5 text-[11.5px]" : "@max-xs:h-6 @max-xs:px-2 @max-xs:text-xs"} /> : null}
         </>
       ) : null}
     </span>

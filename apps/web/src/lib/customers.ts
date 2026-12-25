@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { MyStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
 
@@ -7,7 +8,7 @@ export const CUSTOMERS_PER_PAGE = 30;
 export type CustomerSort = "recent" | "depense" | "achats";
 export const CUSTOMER_SORTS: { key: CustomerSort; label: string }[] = [
   { key: "recent", label: "Récents" },
-  { key: "depense", label: "Plus grosses dépenses" },
+  { key: "depense", label: "Plus dépensé" },
   { key: "achats", label: "Plus d'achats" },
 ];
 
@@ -71,3 +72,10 @@ export async function listCustomers(
     })),
   };
 }
+
+/** Nombre d'acheteurs, et de tous ceux qui ont essayé d'acheter. */
+export const countCustomers = cache(async (store: MyStore) => {
+  const count = async (onlyBuyers: boolean) => (await listCustomers(store, { q: "", onlyBuyers, sort: "recent", page: 1, limit: 1 })).total;
+  const [acheteurs, tous] = await Promise.all([count(true), count(false)]);
+  return { acheteurs, tous };
+});

@@ -1,5 +1,6 @@
 import "server-only";
-import { timeZoneFor } from "@/lib/dashboard";
+import type { PointDetail } from "@/components/charts/line-chart";
+import { timeZoneFor } from "@/lib/dates";
 import type { MyStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
 
@@ -49,6 +50,9 @@ type Raw = {
 
 const n = (v: unknown) => Number(v ?? 0);
 
+/** Évolution par rapport à la période d'avant. Null s'il n'y a rien à comparer. */
+export const trend = (now: number, before: number) => (before > 0 ? (now - before) / before : null);
+
 /** Toutes les statistiques d'une période, en une requête (fonction SQL store_stats, RLS du vendeur). */
 export async function getStats(store: MyStore, days: number): Promise<StoreStats> {
   const supabase = await createClient();
@@ -79,5 +83,73 @@ export async function getStats(store: MyStore, days: number): Promise<StoreStats
     methods: (r.methods ?? []).map((m) => ({ network: m.network, attempts: n(m.attempts), succeeded: n(m.succeeded) })),
     failures: (r.failures ?? []).map((f) => ({ code: f.code, count: n(f.count) })),
     countries: (r.countries ?? []).map((c) => ({ country: c.country, sales: n(c.sales), revenue: n(c.revenue) })),
+  };
+}
+
+type Totals = { revenue: number; sales: number; views: number };
+type Day = Totals & { day: string };
+
+/** Une courbe prête à afficher (LineChart). */
+export type Series = {
+  values: number[];
+  details: PointDetail[];
+  xTicks: { index: number; label: string }[];
+  /** Le meilleur point, montré au repos. Null si tout est à zéro. */
+  best: number | null;
+};
+
+/** Écrit un jour (« 2026-12-24 »). Midi UTC évite tout décalage de date. */
+export function dayFormat(options: Intl.DateTimeFormatOptions) {
+  const f = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...options });
+  return (day: string) => f.format(new Date(`${day}T12:00:00Z`));
+}
+
+const shortDay = dayFormat({ day: "numeric", month: "short" });
+const longDay = dayFormat({ weekday: "short", day: "numeric", month: "short" });
+const weekday = dayFormat({ weekday: "short" });
+const month = dayFormat({ month: "short" });
+const monthYear = dayFormat({ month: "short", year: "numeric" });
+
+type Point = Totals & { from: string; to: string };
+
+/** Semaines de 7 jours qui finissent aujourd'hui. Les jours en trop vont dans la plus ancienne. */
+function byWeek(daily: Day[]): Point[] {
+  const weeks: Point[] = [];
+  for (let end = daily.length; end > 0; ) {
+    const start = end < 14 ? 0 : end - 7;
+    const days = daily.slice(start, end);
+    const sum = (key: keyof Totals) => days.reduce((total, d) => total + d[key], 0);
+    weeks.unshift({ from: days[0].day, to: days[days.length - 1].day, revenue: sum("revenue"), sales: sum("sales"), views: sum("views") });
+    end = start;
+  }
+  return weeks;
+}
+
+/** Au-delà de 90 jours, un point par semaine pour que la courbe reste lisible. */
+export const isWeekly = (daily: Day[]) => daily.length > 90;
+
+/** `value` : la grandeur dessinée. `describe` : ce que dit la bulle pour un point. */
+export function chartSeries(daily: Day[], value: (t: Totals) => number, describe: (t: Totals) => string): Series {
+  const weekly = isWeekly(daily);
+  const points: Point[] = weekly ? byWeek(daily) : daily.map((d) => ({ ...d, from: d.day, to: d.day }));
+  const last = points.length - 1;
+
+  const title = ({ from, to }: Point, i: number) => {
+    if (weekly) return i === last ? "7 derniers jours" : `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : shortDay(from)} – ${shortDay(to)}`;
+    return i === last ? "Aujourd'hui" : i === last - 1 ? "Hier" : longDay(from).replace(/^./, (c) => c.toUpperCase());
+  };
+  const tick = (i: number) => {
+    const day = points[i].from;
+    if (weekly) return i === 0 || i === last ? monthYear(day) : month(day);
+    return last < 7 ? weekday(day) : shortDay(day);
+  };
+
+  const values = points.map(value);
+  const best = values.indexOf(Math.max(...values));
+  return {
+    values,
+    details: points.map((p, i) => ({ title: title(p, i), value: describe(p) })),
+    xTicks: (last < 7 ? points.map((_, i) => i) : [0, 0.25, 0.5, 0.75, 1].map((r) => Math.round(r * last))).map((i) => ({ index: i, label: tick(i) })),
+    best: values[best] > 0 ? best : null,
   };
 }

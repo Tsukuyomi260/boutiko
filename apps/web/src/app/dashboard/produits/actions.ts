@@ -15,9 +15,9 @@ import {
 import { sanitizeRichText } from "@/lib/sanitize";
 import { backgroundOk } from "@/lib/theme";
 import { slugify } from "@/lib/slug";
+import { isStoreImage } from "@/lib/store-image";
 import { storeTag } from "@/lib/storefront";
 import { getMyStore, type MyStore } from "@/lib/store";
-import { supabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
 /*
@@ -108,9 +108,8 @@ function validateBasics(ctx: Ctx, input: Omit<BasicsInput, "productId" | "type">
   const summary = str(input.summary);
   if (summary.length > PRODUCT_SUMMARY_MAX) return fail(`${PRODUCT_SUMMARY_MAX} caractères au maximum.`, "summary");
 
-  const coverPrefix = `${supabaseEnv().url}/storage/v1/object/public/public-assets/${ctx.store.id}/`;
   const coverUrl = input.coverUrl ? str(input.coverUrl) : null;
-  if (coverUrl && !coverUrl.startsWith(coverPrefix)) return fail("Image invalide. Envoyez-la de nouveau.");
+  if (coverUrl && !isStoreImage(coverUrl, ctx.store.id)) return fail("Image invalide. Envoyez-la de nouveau.");
 
   return {
     name,
@@ -315,7 +314,7 @@ function cleanInstructions(raw: string | undefined, required: boolean): { delive
   if (required && plain.length < 10) return fail("Expliquez en une phrase ce qui se passe après le paiement.", "instructions");
   if (!plain && !/<img[\s>/]/i.test(value)) return { delivery_instructions: null };
   const html = /<[a-z][\s\S]*>/i.test(value) ? sanitizeRichText(value) : value;
-  if (html.length > 20_000) return fail("Instructions trop longues : raccourcissez-les un peu.", "instructions");
+  if (html.length > 20_000) return fail("Instructions trop longues\u00a0: raccourcissez-les un peu.", "instructions");
   return { delivery_instructions: html };
 }
 
@@ -449,11 +448,11 @@ export async function updateProduct(input: {
   if ("ok" in instructions) return instructions;
   const afterPurchase = { external_url: externalUrl || null, ...instructions };
   const pageBg = input.pageBgColor ? String(input.pageBgColor).toUpperCase() : null;
-  if (pageBg && !backgroundOk(pageBg)) return fail("Ce fond est trop foncé : le texte de la page serait difficile à lire.");
+  if (pageBg && !backgroundOk(pageBg)) return fail("Ce fond est trop foncé\u00a0: le texte de la page serait difficile à lire.");
 
   if (input.status === "published") {
     const missing = await deliveryMissing(ctx, product.id, product.type, instructions.delivery_instructions);
-    if (missing) return fail(missing);
+    if (missing) return fail(missing, product.type === "service" ? "instructions" : "content");
   }
 
   // L'adresse du produit ne change plus une fois publié : les liens partagés restent valides.

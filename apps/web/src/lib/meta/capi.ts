@@ -100,7 +100,7 @@ function explainMetaError(err?: { message?: string; code?: number }): string {
   if (err.code === 190) return "Jeton d'accès invalide ou expiré. Générez-en un nouveau dans le Gestionnaire d'événements.";
   if (err.code === 100) return "Identifiant du pixel incorrect, ou jeton créé pour un autre pixel.";
   if (err.code === 10 || err.code === 200) return "Ce jeton n'a pas l'autorisation d'envoyer des événements à ce pixel.";
-  return `Meta a refusé l'envoi : ${err.message ?? "erreur inconnue"}`;
+  return `Meta a refusé l'envoi\u00a0: ${err.message ?? "erreur inconnue"}`;
 }
 
 /* ─── Événements de vente ─────────────────────────────────────────────────── */

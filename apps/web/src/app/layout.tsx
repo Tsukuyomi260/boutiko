@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     template: "%s · Boutiko",
   },
   description:
-    "Créez votre boutique en ligne en quelques minutes et encaissez par Mobile Money et carte.",
+    "Créez votre boutique en ligne en quelques minutes et recevez vos paiements par Mobile Money.",
 };
 
 export const viewport: Viewport = {

@@ -1,88 +1,128 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ExternalLink, Search } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { formatMoney, formatNumber } from "@/lib/format";
-import { storeUrl } from "@/lib/links";
-import { createClient } from "@/lib/supabase/server";
-import { StoreStatusButton } from "./store-status-button";
+import { Search, Store } from "lucide-react";
+import { Page, PageHeader } from "@/components/dashboard/page";
+import { ButtonLink } from "@/components/ui/button";
+import { EmptyState, SkeletonCard } from "@/components/ui/empty-state";
+import { Pager } from "@/components/ui/pager";
+import { PillNav } from "@/components/ui/pill-nav";
+import { SearchField } from "@/components/ui/search-field";
+import { SortSelect } from "@/components/ui/sort-select";
+import { ADMIN_MAX, adminDates, getStoreLooks, listAdminStores, type AdminStore } from "@/lib/admin-data";
+import { StoreList } from "./store-list";
 
 export const metadata: Metadata = { title: "Boutiques" };
 
-type Row = {
-  id: string;
-  name: string;
-  slug: string;
-  status: string;
-  owner_email: string | null;
-  created_at: string;
-  products: number;
-  sales: number;
-  revenue: number;
-  commission: number;
-  balance: number;
-};
+const PATH = "/admin/boutiques";
+const PER_PAGE = 25;
+
+const SORTS: { key: string; label: string; compare?: (a: AdminStore, b: AdminStore) => number }[] = [
+  { key: "recentes", label: "Récentes" },
+  { key: "ventes", label: "Ventes", compare: (a, b) => b.sales - a.sales },
+  { key: "solde", label: "Solde", compare: (a, b) => b.balance - a.balance },
+];
 
 export default function AdminStoresPage(props: PageProps<"/admin/boutiques">) {
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-[22px] font-bold tracking-[-0.02em]">Boutiques</h1>
-      <Suspense fallback={<div aria-hidden className="h-[320px] rounded-panel bg-subtle" />}>
-        <List {...props} />
+    <Page>
+      <PageHeader title="Boutiques" description="Touchez une boutique pour voir ses chiffres ou la suspendre." bell={false} />
+      <Suspense fallback={<StoresSkeleton />}>
+        <Stores {...props} />
       </Suspense>
+    </Page>
+  );
+}
+
+async function Stores({ searchParams }: PageProps<"/admin/boutiques">) {
+  const sp = await searchParams;
+  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
+  const sort = SORTS.find((s) => s.key === sp.tri) ?? SORTS[0];
+  const onlyBlocked = sp.vue === "suspendues";
+  const page = Math.max(1, Math.floor(Number(sp.page)) || 1);
+
+  const all = await listAdminStores(q);
+  const blocked = all.filter((s) => s.status !== "active");
+  const rows = onlyBlocked ? blocked : all;
+  const shown = (sort.compare ? rows.toSorted(sort.compare) : rows).slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  const looks = await getStoreLooks(shown.map((s) => s.id));
+  const dates = adminDates();
+
+  const href = (change: { q?: string; tri?: string; suspendues?: boolean; page?: number }) => {
+    const now = { q, tri: sort.key, suspendues: onlyBlocked, page: 1, ...change };
+    const params = new URLSearchParams();
+    if (now.suspendues) params.set("vue", "suspendues");
+    if (now.tri !== SORTS[0].key) params.set("tri", now.tri);
+    if (now.q) params.set("q", now.q);
+    if (now.page > 1) params.set("page", String(now.page));
+    const qs = params.toString();
+    return `${PATH}${qs ? `?${qs}` : ""}`;
+  };
+
+  return (
+    <div className="flex flex-col gap-3 lg:gap-0 lg:rounded-[26px] lg:border lg:border-line-strong lg:bg-white">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:px-[26px] lg:pt-5 lg:pb-3">
+        <SearchField
+          action={PATH}
+          value={q}
+          placeholder="Nom, adresse ou e-mail"
+          label="Rechercher une boutique"
+          keep={{ ...(onlyBlocked ? { vue: "suspendues" } : {}), ...(sort === SORTS[0] ? {} : { tri: sort.key }) }}
+          clearHref={href({ q: "" })}
+          className="lg:order-last lg:max-w-[310px] lg:min-w-[240px] lg:flex-1"
+        />
+        <div className="flex items-center gap-1.5 lg:flex-1 lg:justify-between lg:gap-2">
+          <PillNav
+            ariaLabel="Filtrer les boutiques"
+            items={[
+              { href: href({ suspendues: false }), label: "Toutes", active: !onlyBlocked, count: all.length },
+              ...(blocked.length > 0 || onlyBlocked ? [{ href: href({ suspendues: true }), label: "Suspendues", active: onlyBlocked, count: blocked.length }] : []),
+            ]}
+            className="mr-0 min-w-0 flex-1 pr-0 sm:mr-0 sm:pr-0"
+          />
+          <SortSelect value={sort.key} options={SORTS.map((s) => ({ value: s.key, label: s.label, href: href({ tri: s.key }) }))} />
+        </div>
+      </div>
+
+      {rows.length === 0 ? (
+        <EmptyState
+          icon={q ? Search : Store}
+          title={q ? "Aucune boutique trouvée" : onlyBlocked ? "Aucune boutique suspendue" : "Pas encore de boutique"}
+          action={
+            q || onlyBlocked ? (
+              <ButtonLink href={PATH} variant="secondary">
+                Voir toutes les boutiques
+              </ButtonLink>
+            ) : null
+          }
+          className="lg:border-0"
+        >
+          {q ? `Rien ne correspond à «\u00a0${q}\u00a0».` : null}
+        </EmptyState>
+      ) : (
+        <>
+          <StoreList
+            stores={shown.map((s) => {
+              const look = looks.get(s.id) ?? { currency: "XOF", logoUrl: null, accentColor: "#0d6a6a" };
+              return { ...s, ...look, day: dates.date(s.createdAt) };
+            })}
+          />
+          <Pager page={page} pages={Math.ceil(rows.length / PER_PAGE)} href={(n) => href({ page: n })} className="px-1.5 pt-1 lg:border-t lg:border-line lg:px-[26px] lg:py-4" />
+          {all.length >= ADMIN_MAX ? <p className="px-1.5 text-sm text-ink-muted lg:px-[26px] lg:pb-4">Seules les {ADMIN_MAX} boutiques les plus récentes sont affichées. Pour les autres, passez par la recherche.</p> : null}
+        </>
+      )}
     </div>
   );
 }
 
-async function List({ searchParams }: PageProps<"/admin/boutiques">) {
-  const sp = await searchParams;
-  const q = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_stores", { p_search: q || null, p_limit: 300 });
-  if (error) return <p className="text-sm text-danger">Liste indisponible : {error.message}</p>;
-  const rows = (data ?? []) as Row[];
-
+function StoresSkeleton() {
   return (
-    <>
-      <form action="/admin/boutiques" className="relative">
-        <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2 text-ink-muted" />
-        <input
-          type="search"
-          name="q"
-          defaultValue={q}
-          placeholder="Nom, adresse ou e-mail du vendeur"
-          aria-label="Rechercher une boutique"
-          className="h-11 w-full rounded-field border border-line-strong bg-white pr-3 pl-10 text-base focus:border-brand focus:outline-none"
-        />
-      </form>
-      <ul className="flex flex-col divide-y divide-line rounded-card border border-line-strong">
-        {rows.map((s) => (
-          <li key={s.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center">
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex flex-wrap items-center gap-2">
-                <strong className="text-[15px]">{s.name}</strong>
-                <Badge tone={s.status === "active" ? "success" : "danger"}>{s.status === "active" ? "Active" : s.status === "suspended" ? "Suspendue" : "Fermée"}</Badge>
-                <a href={storeUrl(s.slug)} target="_blank" rel="noopener noreferrer" className="text-ink-muted hover:text-ink" aria-label="Ouvrir la boutique">
-                  <ExternalLink aria-hidden className="size-3.5" />
-                </a>
-              </span>
-              <span className="truncate text-[13px] text-ink-muted">
-                {s.slug}.boutiko.site · {s.owner_email}
-              </span>
-              <span className="text-xs text-ink-muted tabular-nums">
-                {formatNumber(Number(s.products))} produit(s) · {formatNumber(Number(s.sales))} vente(s) · {formatMoney(Number(s.revenue), "XOF")} vendus ·
-                commission {formatMoney(Number(s.commission), "XOF")} · solde {formatMoney(Number(s.balance), "XOF")}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <a href={`/admin/produits?boutique=${s.id}&vue=tous`} className="pressable flex h-9 items-center rounded-[8px] px-2.5 text-[13px] font-semibold text-brand-2 hover:bg-subtle">
-                Voir les produits
-              </a>
-              <StoreStatusButton id={s.id} slug={s.slug} status={s.status} />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </>
+    <div aria-hidden className="flex flex-col gap-3">
+      <div className="h-12 rounded-full border border-line-strong bg-white lg:hidden" />
+      <div className="flex justify-between gap-2 lg:hidden">
+        <div className="h-10 w-[104px] rounded-full border border-line-strong bg-white" />
+        <div className="h-10 w-[116px] rounded-full border border-line-strong bg-white" />
+      </div>
+      <SkeletonCard className="h-[460px]" />
+    </div>
   );
 }

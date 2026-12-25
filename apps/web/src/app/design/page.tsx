@@ -1,174 +1,177 @@
 import type { Metadata } from "next";
-import { Plus, Settings, Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
+import { Package, Plus, Settings, Trash2 } from "lucide-react";
 import { WeekBars } from "@/components/charts/week-bars";
-import { Badge, OrderStatusBadge } from "@/components/ui/badge";
+import { NetworkRow } from "@/components/storefront/network-logo";
+import { Amount } from "@/components/ui/amount";
+import { Badge, OrderStatusBadge, PayoutStatusBadge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { ButtonStatesDemo } from "@/components/ui/button-demo";
 import { Card, CardHeader } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
+import { FormAlert } from "@/components/ui/form-alert";
 import { Logo } from "@/components/ui/logo";
 import { Segmented } from "@/components/ui/segmented";
 import { StatCard } from "@/components/ui/stat-card";
 
-export const metadata: Metadata = { title: "Design system", robots: { index: false } };
+export const metadata: Metadata = { title: "Charte Boutiko", robots: { index: false } };
 
-const colors = [
-  { name: "brand", hex: "#0D6A6A", use: "Principale — boutons, actions", cls: "bg-brand", dark: true },
-  { name: "brand-2", hex: "#048263", use: "Secondaire — liens, états actifs", cls: "bg-brand-2", dark: true },
-  { name: "accent", hex: "#06D6A0", use: "Vert vif — graphiques, pastilles, bouton +", cls: "bg-accent" },
-  { name: "tint", hex: "#E6FBF6", use: "Fond léger — badges, sélection", cls: "bg-tint" },
-  { name: "ink", hex: "#171717", use: "Texte principal", cls: "bg-ink", dark: true },
-  { name: "ink-muted", hex: "#6B7280", use: "Texte secondaire", cls: "bg-ink-muted", dark: true },
-  { name: "subtle", hex: "#F6F6F7", use: "Cartes plates", cls: "bg-subtle" },
-  { name: "line", hex: "#EEEEEF", use: "Séparateurs", cls: "bg-line" },
+/** Les valeurs exactes sont dans globals.css. */
+const COLORS = [
+  { name: "brand", use: "Boutons, liens", cls: "bg-brand" },
+  { name: "accent", use: "Touches vives, «\u00a0Retirer\u00a0»", cls: "bg-accent" },
+  { name: "dark", use: "Menu et onglet actifs", cls: "bg-dark" },
+  { name: "tint", use: "Icônes, sélection", cls: "bg-tint" },
+  { name: "canvas", use: "Fond des pages", cls: "bg-canvas" },
+  { name: "ink", use: "Texte principal", cls: "bg-ink" },
+  { name: "ink-muted", use: "Texte discret", cls: "bg-ink-muted" },
+  { name: "line-strong", use: "Bordures de cartes", cls: "bg-line-strong" },
 ];
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-4 border-t border-line pt-8">
-      <h2 className="text-xs font-semibold tracking-[0.06em] text-ink-muted uppercase">{title}</h2>
-      {children}
-    </section>
-  );
-}
+const RULES = [
+  "Aucune ombre, rien ne se soulève au survol\u00a0: une bordure fine et de l'espace suffisent.",
+  "Cartes blanches très arrondies sur un fond légèrement teinté.",
+  "Jamais de texte blanc sur le vert vif\u00a0: il serait illisible.",
+  "Une couleur ne porte jamais un sens seule\u00a0: toujours un mot ou une icône avec.",
+  "Boutons principaux d'au moins 48\u00a0px de haut\u00a0: faciles à toucher sur un petit téléphone.",
+];
 
-export default function DesignSystemPage() {
+export default function DesignPage() {
   return (
-    <div className="mx-auto flex max-w-[1080px] flex-col gap-10 px-4 py-10 sm:px-8">
-      <header className="flex flex-col gap-3">
-        <Logo />
-        <h1 className="text-[32px] leading-tight font-bold tracking-[-0.03em] sm:text-[40px]">Design system</h1>
-        <p className="max-w-[640px] text-base leading-relaxed text-ink-soft">
-          Plat, net, lisible. Aucune ombre portée, aucun soulèvement au survol : la hiérarchie vient de la
-          typographie, de l&apos;espace et de bordures fines. Police : Plus Jakarta Sans.
-        </p>
-      </header>
+    <div className="min-h-dvh bg-canvas">
+      <div className="mx-auto flex max-w-[1120px] flex-col gap-3 px-3.5 py-8 sm:px-6 lg:gap-4 lg:py-12">
+        <header className="flex flex-col gap-5 px-1 pb-3">
+          <Logo />
+          <div className="flex flex-col gap-1.5">
+            <h1 className="text-[32px] leading-tight font-semibold tracking-[-0.035em] lg:text-[42px]">La charte de Boutiko</h1>
+            <p className="max-w-[620px] text-base text-pretty text-ink-soft">Couleurs, textes et boutons partagés par toutes les pages.</p>
+          </div>
+        </header>
 
-      <Section title="Couleurs">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {colors.map((c) => (
-            <div key={c.name} className="flex flex-col gap-2">
-              <div className={`h-20 rounded-card border border-line ${c.cls}`} />
-              <div className="flex flex-col">
-                <span className="text-sm font-semibold">
-                  {c.name} · {c.hex}
+        <Section title="Couleurs">
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4">
+            {COLORS.map((c) => (
+              <li key={c.name} className="flex flex-col gap-2">
+                <span aria-hidden className={`h-20 rounded-[20px] border border-line-strong ${c.cls}`} />
+                <span className="flex flex-col leading-[1.4]">
+                  <span className="text-[14.5px] font-semibold">{c.name}</span>
+                  <span className="text-[13px] text-ink-muted">{c.use}</span>
                 </span>
-                <span className="text-[13px] text-ink-muted">{c.use}</span>
-              </div>
+              </li>
+            ))}
+          </ul>
+        </Section>
+
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">
+          <Section title="Règles">
+            <ul className="flex flex-col gap-3 text-[15px] text-pretty text-ink-soft">
+              {RULES.map((rule) => (
+                <li key={rule} className="flex gap-3">
+                  <span aria-hidden className="mt-[9px] size-1.5 shrink-0 rounded-full bg-brand" />
+                  {rule}
+                </li>
+              ))}
+            </ul>
+          </Section>
+
+          <Section title="Textes">
+            <div className="flex flex-col gap-3">
+              <p className="text-[29px] leading-[1.2] font-semibold tracking-[-0.035em]">Titre d&apos;une page</p>
+              <p className="text-lg font-semibold tracking-[-0.02em]">Titre d&apos;une carte</p>
+              <p className="text-[15px]">Texte courant, lisible en plein soleil.</p>
+              <p className="text-sm text-ink-muted">Précision sous un champ ou un chiffre.</p>
+              <p className="text-[42px] leading-tight font-medium tracking-[-0.035em]">
+                <Amount value={248500} currency="XOF" />
+              </p>
             </div>
-          ))}
+          </Section>
         </div>
-        <p className="text-[13px] text-ink-muted">
-          Vert vif : jamais de texte blanc dessus (illisible). Texte foncé <code>#053B33</code> à la place.
-        </p>
-      </Section>
 
-      <Section title="Typographie">
-        <div className="flex flex-col gap-3">
-          <p className="text-[40px] leading-tight font-semibold tracking-[-0.03em]">Vendez en 10 minutes</p>
-          <p className="text-[28px] font-bold tracking-[-0.02em]">Vos produits</p>
-          <p className="text-xl font-bold tracking-[-0.01em]">Dernières commandes</p>
-          <p className="text-base leading-relaxed">Texte courant, lisible sur petit écran, même en plein soleil.</p>
-          <p className="text-sm font-medium text-ink-soft">Libellés, boutons, tableaux</p>
-          <p className="text-xs text-ink-muted">Légendes et aides sous les champs</p>
-          <p className="text-2xl font-bold tabular-nums">1 250 000 F CFA</p>
-        </div>
-      </Section>
+        <Section title="Boutons">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button>
+              <Plus aria-hidden className="turn" strokeWidth={2.3} />
+              Ajouter un produit
+            </Button>
+            <Button variant="accent">Retirer</Button>
+            <Button variant="soft">Relancer</Button>
+            <Button variant="secondary">Aperçu</Button>
+            <Button variant="ghost">Annuler</Button>
+            <Button variant="danger">
+              <Trash2 aria-hidden />
+              Supprimer
+            </Button>
+            <Button disabled>Désactivé</Button>
+            <IconButton label="Réglages">
+              <Settings aria-hidden />
+            </IconButton>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button size="sm">Petit</Button>
+            <Button size="md">Moyen</Button>
+            <Button size="lg">Grand</Button>
+          </div>
+          <p className="text-sm text-ink-muted">Pendant l&apos;envoi, trois points ondulent&nbsp;; ensuite une coche se dessine. Essayez&nbsp;:</p>
+          <ButtonStatesDemo />
+        </Section>
 
-      <Section title="Boutons">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button>
-            <Plus aria-hidden strokeWidth={2.4} />
-            Publier le produit
-          </Button>
-          <Button variant="accent">Action vert vif</Button>
-          <Button variant="secondary">Aperçu</Button>
-          <Button variant="ghost">Annuler</Button>
-          <Button variant="danger">
-            <Trash2 aria-hidden />
-            Supprimer
-          </Button>
-          <Button disabled>Désactivé</Button>
-          <IconButton label="Réglages">
-            <Settings aria-hidden />
-          </IconButton>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button size="sm">Petit</Button>
-          <Button size="md">Moyen</Button>
-          <Button size="lg">Grand (mobile)</Button>
-        </div>
-      </Section>
+        <Section title="Champs et messages">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Nom de la boutique" defaultValue="Atelier Awa" hint="Visible par vos clients." />
+            <Field label="Prix" defaultValue="0" error="Indiquez un prix." />
+          </div>
+          <FormAlert>Vérifiez votre connexion, puis réessayez.</FormAlert>
+        </Section>
 
-      <Section title="Animations des boutons">
-        <p className="text-sm text-ink-muted">
-          Appuyez : le bouton s&apos;enfonce puis rebondit. Pendant l&apos;envoi, trois points ondulent ; une fois fini, une coche se dessine.
-        </p>
-        <ButtonStatesDemo />
-      </Section>
-
-      <Section title="Champs">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Nom de la boutique" defaultValue="Studio Awa" hint="Visible par vos clients." />
-          <Field
-            label="Numéro Mobile Money"
-            prefix="+229"
-            type="tel"
-            defaultValue="97 00 00"
-            error="Il manque des chiffres : un numéro a 8 chiffres."
+        <Section title="États et filtres">
+          <div className="flex flex-wrap gap-2">
+            <OrderStatusBadge status="paid" />
+            <OrderStatusBadge status="pending" />
+            <OrderStatusBadge status="failed" />
+            <OrderStatusBadge status="abandoned" />
+            <PayoutStatusBadge status="approved" />
+            <PayoutStatusBadge status="paid" />
+            <Badge tone="accent">Nouveau</Badge>
+          </div>
+          <Segmented
+            ariaLabel="Période"
+            className="self-start"
+            defaultValue="30"
+            options={[
+              { value: "7", label: "7 jours" },
+              { value: "30", label: "30 jours" },
+            ]}
           />
-          <Field label="E-mail" type="email" placeholder="vous@exemple.com" />
-          <Field label="Désactivé" disabled defaultValue="Non modifiable" />
-        </div>
-      </Section>
+          <NetworkRow size={44} className="gap-2.5" />
+        </Section>
 
-      <Section title="Badges et sélecteurs">
-        <div className="flex flex-wrap gap-2">
-          <OrderStatusBadge status="paid" />
-          <OrderStatusBadge status="pending" />
-          <OrderStatusBadge status="failed" />
-          <OrderStatusBadge status="canceled" />
-          <Badge tone="accent">Nouveau</Badge>
-          <Badge tone="success" dot>
-            En ligne
-          </Badge>
-        </div>
-        <Segmented
-          ariaLabel="Période"
-          defaultValue="30d"
-          options={[
-            { value: "7d", label: "7 j" },
-            { value: "30d", label: "30 j" },
-            { value: "3m", label: "3 mois" },
-          ]}
-        />
-      </Section>
-
-      <Section title="Cartes">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <StatCard label="Revenus du mois" value="482 500 F" trend={0.18} />
-          <StatCard label="Visiteurs" value="1 920" trend={-0.04} />
-          <Card>
-            <CardHeader title="Carte bordure" description="Survol : rien ne bouge." />
-          </Card>
-          <Card variant="subtle">
-            <CardHeader title="Carte grise" description="Pour les blocs secondaires." />
-          </Card>
-          <Card variant="brand" className="rounded-panel">
-            <span className="text-[13px] text-[#cdedea]">Carte de marque</span>
-            <p className="text-2xl font-bold">482 500 F</p>
-          </Card>
-          <Card className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
+          <StatCard label="Revenus" value={<Amount value={426000} currency="XOF" short />} trend={0.57} />
+          <StatCard label="Visites" value="1 204" trend={-0.04} note="Sur 30 jours" />
+          <Card className="flex flex-col gap-3 sm:col-span-2">
             <CardHeader title="7 derniers jours" description="23 ventes" />
             <WeekBars days={SAMPLE_WEEK} />
           </Card>
         </div>
-      </Section>
+        <EmptyState icon={Package} title="Pas encore de produit" action={<Button>Ajouter un produit</Button>}>
+          Une page vide dit toujours quoi faire ensuite.
+        </EmptyState>
+      </div>
     </div>
   );
 }
 
-/** Données d'exemple, uniquement pour la page de design. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card as="section" className="flex flex-col gap-5">
+      <CardHeader title={title} />
+      {children}
+    </Card>
+  );
+}
+
+/** Données d'exemple, uniquement pour cette page. */
 const SAMPLE_WEEK = [
   { day: "Ven", value: 15_000, label: "15 000 F, 2 ventes" },
   { day: "Sam", value: 37_500, label: "37 500 F, 5 ventes" },

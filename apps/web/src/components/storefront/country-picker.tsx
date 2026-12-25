@@ -3,92 +3,118 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { PAY_COUNTRIES } from "@/lib/payment-networks";
+import { PAY_COUNTRIES, payCountry } from "@/lib/payment-networks";
 import { Flag } from "./flag";
 
 /** Choix du pays avec drapeaux (un <select> natif ne sait pas afficher d'image). */
 export function CountryPicker({ value, onChange }: { value: string; onChange: (code: string) => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const listId = useId();
-  const current = PAY_COUNTRIES.find((c) => c.code === value) ?? PAY_COUNTRIES[0];
+  const button = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const current = payCountry(value);
 
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !root.current?.contains(e.target as Node)) setOpen(false);
+    const outside = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    // Le pays choisi visible dès l'ouverture.
-    root.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-    };
+    document.addEventListener("pointerdown", outside);
+    // Le pays choisi et la liste, visibles dès l'ouverture.
+    root.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
+    root.current?.querySelector("ul")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
 
-  function move(e: React.KeyboardEvent<HTMLUListElement>) {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    const items = [...(e.currentTarget.querySelectorAll<HTMLElement>("[role=option]") ?? [])];
+  function close() {
+    setOpen(false);
+    button.current?.focus();
+  }
+
+  function pick(code: string) {
+    onChange(code);
+    close();
+  }
+
+  function onListKey(e: React.KeyboardEvent<HTMLUListElement>) {
+    const items = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=option]")];
     const i = items.indexOf(document.activeElement as HTMLElement);
-    items[Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
+    const go = (to: number) => items[Math.max(0, Math.min(items.length - 1, to))]?.focus();
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(items.length - 1);
+    else if (e.key === "Escape") close();
+    else if (e.key === "Enter" || e.key === " ") items[i]?.click();
+    else if (/^\p{L}$/u.test(e.key)) {
+      // Une lettre : pays suivant qui commence par elle.
+      const starts = (el: HTMLElement) => el.innerText.trim().toLowerCase().startsWith(e.key.toLowerCase());
+      (items.slice(i + 1).find(starts) ?? items.find(starts))?.focus();
+    } else return;
+    e.preventDefault();
   }
 
   return (
-    <div ref={root} className="relative flex flex-col gap-1.5">
-      <span className="text-sm font-medium" id={`${listId}-label`}>
+    <div
+      ref={root}
+      // Sortie au clavier (touche Tab).
+      onBlur={(e) => {
+        if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+      className="relative flex flex-col gap-2"
+    >
+      <span className="text-sm font-semibold" id={`${id}-label`}>
         Pays
       </span>
       <button
+        ref={button}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-labelledby={`${listId}-label`}
+        aria-labelledby={`${id}-label ${id}-value`}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-11 items-center gap-2.5 rounded-field border border-line-strong bg-white px-3 text-left text-base hover:border-[#c9c9cd] focus:border-brand focus:outline-none"
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+          e.preventDefault();
+          setOpen(true);
+        }}
+        className={cn(
+          "flex h-[54px] items-center gap-3 rounded-field border-[1.5px] bg-white px-[18px] text-left text-base transition-[border-color,box-shadow] duration-150 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/14 focus-visible:outline-none",
+          open ? "border-brand" : "border-field",
+        )}
       >
         <Flag code={current.code} />
-        <span className="flex-1 truncate">{current.name}</span>
-        <ChevronDown aria-hidden className={cn("size-4 text-ink-muted transition-transform", open && "rotate-180")} />
+        <span id={`${id}-value`} className="flex-1 truncate">
+          {current.name}
+        </span>
+        <ChevronDown aria-hidden className={cn("size-5 text-ink-muted transition-transform", open && "rotate-180")} strokeWidth={2} />
       </button>
 
       {open ? (
         <ul
           role="listbox"
-          aria-labelledby={`${listId}-label`}
-          onKeyDown={move}
-          className="absolute top-full right-0 left-0 z-20 mt-1 max-h-[280px] overflow-y-auto rounded-card border border-line-strong bg-white p-1 motion-safe:animate-fade-in"
+          aria-labelledby={`${id}-label`}
+          onKeyDown={onListKey}
+          className="absolute inset-x-0 top-full z-20 mt-1.5 max-h-[300px] scroll-my-4 overflow-y-auto overscroll-contain rounded-[20px] border border-field bg-white p-1.5 motion-safe:animate-fade-in"
         >
           {PAY_COUNTRIES.map((c) => {
-            const active = c.code === value;
+            const active = c.code === current.code;
             return (
               <li
                 key={c.code}
                 role="option"
                 aria-selected={active}
                 tabIndex={-1}
-                onClick={() => {
-                  onChange(c.code);
-                  setOpen(false);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onChange(c.code);
-                    setOpen(false);
-                  }
-                }}
+                onClick={() => pick(c.code)}
                 className={cn(
-                  "flex h-11 cursor-pointer items-center gap-2.5 rounded-[8px] px-2.5 text-[15px] outline-none hover:bg-subtle focus:bg-subtle",
+                  "flex h-12 cursor-pointer items-center gap-3 rounded-[14px] px-3 text-[15px] outline-none hover:bg-line focus-visible:bg-line",
                   active && "font-semibold",
                 )}
               >
                 <Flag code={c.code} />
-                <span className="flex-1">{c.name}</span>
-                <span className="text-[13px] text-ink-muted tabular-nums">+{c.dial}</span>
-                {active ? <Check aria-hidden className="size-4 text-brand" strokeWidth={2.6} /> : null}
+                <span className="flex-1 truncate">{c.name}</span>
+                {active ? <Check aria-hidden className="size-[18px] text-brand" strokeWidth={2.6} /> : null}
+                <span className="w-10 text-right text-sm font-normal text-ink-muted">+{c.dial}</span>
               </li>
             );
           })}

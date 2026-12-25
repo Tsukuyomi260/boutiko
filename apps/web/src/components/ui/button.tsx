@@ -2,32 +2,34 @@ import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "accent" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "accent" | "soft" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 /** idle : normal · loading : points animés · success : coche qui se dessine. */
 export type ButtonState = "idle" | "loading" | "success";
 
 const base =
-  "pressable relative inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold select-none " +
-  "disabled:pointer-events-none disabled:bg-subtle disabled:text-ink-muted disabled:border-transparent " +
-  "[&_svg]:size-[1.1em] [&_svg]:shrink-0 " +
+  "pressable relative inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap select-none " +
+  "disabled:pointer-events-none disabled:border-transparent disabled:bg-line-strong disabled:text-ink-muted " +
+  "[&_svg]:size-[1.2em] [&_svg]:shrink-0 " +
   // Flèches qui avancent, « + » qui tourne : au survol (souris) et à l'appui (tactile).
   "hover:[&_.nudge]:translate-x-[3px] active:[&_.nudge]:translate-x-[3px] " +
   "hover:[&_.turn]:rotate-90 active:[&_.turn]:rotate-90 [&_.turn]:transition-transform [&_.turn]:duration-300";
 
 const variants: Record<Variant, string> = {
   primary: "bg-brand text-white hover:bg-brand-hover",
-  accent: "bg-accent text-accent-ink hover:bg-[#05c493]",
-  secondary: "border border-line-strong bg-white text-ink hover:border-[#c9c9cd] hover:bg-sidebar",
-  ghost: "text-ink-soft hover:bg-subtle hover:text-ink",
-  danger: "bg-danger text-white hover:bg-[#912018]",
+  accent: "bg-accent font-bold text-accent-ink hover:bg-accent-hover",
+  // Action principale répétée dans une liste : visible sans crier.
+  soft: "bg-tint text-brand hover:bg-tint-strong",
+  secondary: "border border-field bg-white text-ink hover:bg-line",
+  ghost: "text-ink-soft hover:bg-line hover:text-ink",
+  danger: "bg-danger text-white hover:bg-danger-hover",
 };
 
-// Hauteurs ≥ 44 px pour md/lg : cibles tactiles confortables sur mobile.
+// Hauteurs ≥ 48 px pour md/lg : cibles tactiles confortables sur mobile.
 const sizes: Record<Size, string> = {
-  sm: "h-9 rounded-[8px] px-3 text-[13px]",
-  md: "h-11 rounded-field px-4 text-sm",
-  lg: "h-[52px] rounded-[12px] px-5 text-[15px]",
+  sm: "h-10 px-4 text-sm",
+  md: "h-12 px-[22px] text-[15px]",
+  lg: "h-[54px] px-6 text-base",
 };
 
 export function buttonClasses({
@@ -36,6 +38,14 @@ export function buttonClasses({
   className,
 }: { variant?: Variant; size?: Size; className?: string } = {}) {
   return cn(base, variants[variant], sizes[size], className);
+}
+
+/** Bouton rond qui ne contient qu'une icône (48 px). Penser au libellé pour les lecteurs d'écran. */
+export function iconButtonClasses(className?: string) {
+  return cn(
+    "pressable relative inline-flex size-12 shrink-0 items-center justify-center rounded-full border border-line-strong bg-white text-ink hover:bg-line [&_svg]:size-5",
+    className,
+  );
 }
 
 /** Trois points qui ondulent : « on s'en occupe ». */
@@ -128,16 +138,5 @@ type IconButtonProps = ComponentProps<"button"> & { label: string };
 
 /** Bouton icône seule : `label` est obligatoire pour les lecteurs d'écran. */
 export function IconButton({ label, className, type = "button", ...props }: IconButtonProps) {
-  return (
-    <button
-      type={type}
-      aria-label={label}
-      title={label}
-      className={cn(
-        "pressable inline-flex size-11 items-center justify-center rounded-field border border-line-strong bg-white text-ink hover:bg-sidebar [&_svg]:size-5",
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <button type={type} aria-label={label} title={label} className={iconButtonClasses(className)} {...props} />;
 }

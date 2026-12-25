@@ -56,12 +56,11 @@ export function OtpInput({
             <span
               key={i}
               className={cn(
-                "relative flex h-14 items-center justify-center rounded-field border bg-white text-[24px] font-bold tabular-nums transition-colors duration-200",
-                "border-line-strong",
-                digit && "border-ink/25",
-                isActive && "border-brand",
+                "relative flex h-[60px] items-center justify-center rounded-field border-[1.5px] border-field bg-white text-2xl font-semibold tabular-nums transition-colors duration-200 sm:h-[62px]",
+                digit && "border-brand",
+                isActive && "border-brand ring-4 ring-brand/14",
                 complete && "border-brand bg-tint text-brand motion-safe:animate-wave",
-                status === "error" && "border-danger bg-danger-bg text-danger",
+                status === "error" && "border-danger bg-danger-bg text-danger ring-danger/14",
               )}
               style={complete ? { animationDelay: `${i * 45}ms` } : undefined}
             >

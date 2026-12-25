@@ -11,12 +11,12 @@ type SegmentedProps<T extends string> = {
   className?: string;
 };
 
-/** Sélecteur de période (7 j / 30 j…) : un choix actif en noir, les autres discrets. */
+/** Sélecteur de période (7 jours / 30 jours…) : le choix actif en foncé, dans une piste arrondie. */
 export function Segmented<T extends string>({ options, defaultValue, onChange, ariaLabel, className }: SegmentedProps<T>) {
   const [value, setValue] = useState(defaultValue);
 
   return (
-    <div role="group" aria-label={ariaLabel} className={cn("flex flex-wrap gap-1", className)}>
+    <div role="group" aria-label={ariaLabel} className={cn("inline-flex gap-0.5 rounded-full bg-subtle p-1", className)}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -29,8 +29,8 @@ export function Segmented<T extends string>({ options, defaultValue, onChange, a
               onChange?.(o.value);
             }}
             className={cn(
-              "pressable h-9 rounded-[8px] px-3 text-[13px]",
-              active ? "bg-ink font-semibold text-white" : "font-medium text-ink-muted hover:bg-subtle hover:text-ink",
+              "pressable h-[38px] rounded-full px-4 text-[13.5px] font-semibold whitespace-nowrap",
+              active ? "bg-dark text-white" : "text-ink-soft hover:bg-white hover:text-ink",
             )}
           >
             {o.label}

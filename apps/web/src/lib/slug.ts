@@ -51,6 +51,18 @@ export function slugError(slug: string): string | null {
   return null;
 }
 
+/** Variantes d'une adresse prise ou refusée, la meilleure d'abord : « studio-awa-bj », « studio-awa-shop »… */
+export function slugIdeas(slug: string, country: string): string[] {
+  const base = slug.slice(0, SLUG_MAX - "-officiel".length).replace(/-+$/, "");
+  return [country.toLowerCase(), "shop", "officiel", "2", "3", "4", "5"].map((end) => `${base}-${end}`).filter((idea) => !slugError(idea));
+}
+
+/** Adresse tirée du nom de la boutique ; trop courte ou réservée, elle est complétée par le pays. */
+export function slugFromName(name: string, country: string): string {
+  const slug = slugify(name);
+  return slug && slugError(slug) ? (slugIdeas(slug, country)[0] ?? slug) : slug;
+}
+
 /** Deux initiales pour l'avatar de boutique : « Studio Awa » → « SA ». */
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);

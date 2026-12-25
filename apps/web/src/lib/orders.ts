@@ -1,5 +1,6 @@
 import "server-only";
 import type { OrderStatus } from "@/components/ui/badge";
+import type { ProductType } from "@/lib/products";
 import type { MyStore } from "@/lib/store";
 import { createClient } from "@/lib/supabase/server";
 
@@ -31,6 +32,7 @@ export type OrderListItem = {
   customerEmail: string;
   product: string;
   network: string | null;
+  country: string | null;
   failureCode: string | null;
 };
 
@@ -42,13 +44,14 @@ type Row = {
   paid_at: string | null;
   total_amount: number;
   currency: string;
-  customers: { full_name: string | null; email: string } | null;
+  country: string | null;
+  customers: { full_name: string | null; email: string; country: string | null } | null;
   order_items: { product_name: string }[];
   payments: { network: string | null; failure_code: string | null; created_at: string }[];
 };
 
 const LIST_FIELDS =
-  "id, number, status, created_at, paid_at, total_amount, currency, customers!inner(full_name, email), order_items(product_name), payments(network, failure_code, created_at)";
+  "id, number, status, created_at, paid_at, total_amount, currency, country, customers!inner(full_name, email, country), order_items(product_name), payments(network, failure_code, created_at)";
 
 function toItem(o: Row): OrderListItem {
   const last = [...(o.payments ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
@@ -65,6 +68,7 @@ function toItem(o: Row): OrderListItem {
     customerEmail: o.customers?.email ?? "",
     product: items.length > 1 ? `${items[0].product_name} +${items.length - 1}` : (items[0]?.product_name ?? "—"),
     network: last?.network ?? null,
+    country: o.country ?? o.customers?.country ?? null,
     failureCode: last?.failure_code ?? null,
   };
 }
@@ -125,7 +129,7 @@ export type OrderDetail = {
   net: number | null;
   country: string | null;
   customer: { name: string | null; email: string; phone: string | null; country: string | null };
-  items: { productId: string; name: string; unit: number; quantity: number }[];
+  items: { productId: string; name: string; unit: number; quantity: number; coverUrl: string | null; type: ProductType | null }[];
   payments: {
     id: string;
     status: "pending" | "succeeded" | "failed" | "canceled" | "refunded";
@@ -148,7 +152,7 @@ export async function getOrder(store: MyStore, number: number): Promise<OrderDet
   const { data } = await supabase
     .from("orders")
     .select(
-      "id, number, status, created_at, paid_at, currency, subtotal_amount, discount_amount, total_amount, fee_amount, net_amount, country, customers(full_name, email, phone, country), order_items(product_id, product_name, unit_amount, quantity), payments(id, status, network, method, amount, failure_code, failure_reason, provider, provider_reference, created_at)",
+      "id, number, status, created_at, paid_at, currency, subtotal_amount, discount_amount, total_amount, fee_amount, net_amount, country, customers(full_name, email, phone, country), order_items(product_id, product_name, unit_amount, quantity, products(cover_url, type)), payments(id, status, network, method, amount, failure_code, failure_reason, provider, provider_reference, created_at)",
     )
     .eq("store_id", store.id)
     .eq("number", number)
@@ -168,7 +172,7 @@ export async function getOrder(store: MyStore, number: number): Promise<OrderDet
     net_amount: number | null;
     country: string | null;
     customers: { full_name: string | null; email: string; phone: string | null; country: string | null } | null;
-    order_items: { product_id: string; product_name: string; unit_amount: number; quantity: number }[];
+    order_items: { product_id: string; product_name: string; unit_amount: number; quantity: number; products: { cover_url: string | null; type: ProductType } | null }[];
     payments: {
       id: string;
       status: OrderDetail["payments"][number]["status"];
@@ -201,7 +205,14 @@ export async function getOrder(store: MyStore, number: number): Promise<OrderDet
       phone: o.customers?.phone ?? null,
       country: o.customers?.country ?? null,
     },
-    items: (o.order_items ?? []).map((i) => ({ productId: i.product_id, name: i.product_name, unit: Number(i.unit_amount), quantity: i.quantity })),
+    items: (o.order_items ?? []).map((i) => ({
+      productId: i.product_id,
+      name: i.product_name,
+      unit: Number(i.unit_amount),
+      quantity: i.quantity,
+      coverUrl: i.products?.cover_url ?? null,
+      type: i.products?.type ?? null,
+    })),
     payments: [...(o.payments ?? [])]
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .map((p) => ({

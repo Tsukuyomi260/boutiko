@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { supabaseEnv } from "./env";
 
@@ -8,6 +9,9 @@ import { supabaseEnv } from "./env";
  */
 export async function createClient() {
   const cookieStore = await cookies();
+  // La vérification de session lit l'heure (expiration du jeton) : à faire à la vraie requête,
+  // jamais pendant le préchargement des liens.
+  await io();
 
   return createServerClient(supabaseEnv().url, supabaseEnv().key, {
     cookies: {

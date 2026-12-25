@@ -1,42 +1,34 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Suspense } from "react";
-import { ArrowLeft } from "lucide-react";
-import { Logo } from "@/components/ui/logo";
+import { Suspense, type ReactNode } from "react";
 import { requireAdmin } from "@/lib/admin";
-import { AdminNav } from "./admin-nav";
+import { countOpenPayouts } from "@/lib/admin-data";
+import { AdminHeader, AdminSidebar, AdminTabs } from "./admin-nav";
 
-export const metadata: Metadata = { title: { default: "Admin", template: "%s · Admin Boutiko" }, robots: { index: false } };
+export const metadata: Metadata = { title: { default: "Administration", template: "%s · Admin Boutiko" }, robots: { index: false } };
 
+/** Espace réservé à l'équipe Boutiko, avec le même menu que l'espace vendeur. */
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
-    <div className="flex min-h-dvh flex-col bg-white">
-      <header className="sticky top-0 z-20 border-b border-line bg-white">
-        <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center gap-3 px-4 sm:px-6">
-          <Link href="/admin" className="flex items-center gap-2">
-            <Logo />
-            <span className="rounded-full bg-ink px-2 py-0.5 text-[11px] font-bold tracking-wide text-white uppercase">Admin</span>
-          </Link>
-          <Link href="/dashboard" className="ml-auto flex items-center gap-1.5 text-[13px] font-semibold text-ink-soft hover:text-ink">
-            <ArrowLeft aria-hidden className="size-4" /> Tableau de bord
-          </Link>
-        </div>
-        <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6">
-          <Suspense fallback={<div className="h-11" />}>
-            <AdminNav />
-          </Suspense>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-5 sm:px-6 lg:py-8">
-        <Suspense fallback={<div aria-hidden className="h-[320px] rounded-panel bg-subtle" />}>
-          <Gate>{children}</Gate>
-        </Suspense>
-      </main>
-    </div>
+    // Rien ne s'affiche avant la vérification : un vendeur curieux ne voit qu'une page introuvable.
+    <Suspense fallback={<div className="min-h-dvh bg-canvas" />}>
+      <Shell>{children}</Shell>
+    </Suspense>
   );
 }
 
-async function Gate({ children }: { children: React.ReactNode }) {
+async function Shell({ children }: { children: ReactNode }) {
   await requireAdmin();
-  return <>{children}</>;
+  // Promesse non attendue : la pastille arrive en différé, et une lecture ratée n'affiche rien.
+  const badges = { payouts: countOpenPayouts().catch(() => 0) };
+  return (
+    <div className="flex min-h-dvh bg-canvas">
+      <AdminSidebar badges={badges} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AdminHeader />
+        {/* pb : laisse la place à la barre du bas sur téléphone */}
+        <main className="flex-1 pb-24 lg:pb-0">{children}</main>
+      </div>
+      <AdminTabs badges={badges} />
+    </div>
+  );
 }

@@ -1,7 +1,11 @@
 import "server-only";
+import { after } from "next/server";
 import { api } from "@/lib/api";
 
-/** Alerte Telegram après un changement de statut de retrait (sans bloquer si l'API ne répond pas). */
-export async function notifyPayout(payoutId: string) {
-  await api(`/notify/payout/${encodeURIComponent(payoutId)}`, { method: "POST" }).catch(() => {});
+/**
+ * Alerte Telegram après un changement de statut de retrait. Elle part une fois la réponse envoyée :
+ * personne n'attend l'API, et une API en panne ne bloque rien.
+ */
+export function notifyPayout(payoutId: string) {
+  after(() => api(`/notify/payout/${encodeURIComponent(payoutId)}`, { method: "POST" }).catch(() => {}));
 }

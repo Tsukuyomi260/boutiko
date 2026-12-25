@@ -36,6 +36,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input, LabelText } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
 import { resizeImage } from "@/lib/image";
 import { createClient } from "@/lib/supabase/client";
@@ -120,12 +121,15 @@ type RichEditorProps = {
   /** Dossier des images : public-assets/<storeId>/content/… */
   storeId: string;
   label: string;
+  /** Ajoute « (facultatif) » au libellé. */
+  optional?: boolean;
   placeholder?: string;
   /** Classe « top-… » pour coller la barre d'outils sous un en-tête fixe. */
   stickyTopClass?: string;
+  error?: string;
 };
 
-export function RichEditor({ value, onChange, storeId, label, placeholder, stickyTopClass = "top-0" }: RichEditorProps) {
+export function RichEditor({ value, onChange, storeId, label, optional, placeholder, stickyTopClass = "top-0", error }: RichEditorProps) {
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -152,7 +156,7 @@ export function RichEditor({ value, onChange, storeId, label, placeholder, stick
     content: value,
     editorProps: {
       attributes: {
-        class: "rich-content min-h-[260px] px-4 py-4 outline-none",
+        class: "rich-content min-h-[240px] px-[18px] py-4 outline-none",
         "aria-label": label,
         role: "textbox",
         "aria-multiline": "true",
@@ -162,19 +166,28 @@ export function RichEditor({ value, onChange, storeId, label, placeholder, stick
   });
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium">{label}</span>
-      <div className="rounded-card border border-line-strong bg-white transition-colors focus-within:border-brand">
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-semibold">
+        <LabelText optional={optional}>{label}</LabelText>
+      </span>
+      <div
+        className={cn(
+          "rounded-[20px] border-[1.5px] bg-white transition-[border-color,box-shadow] duration-150 focus-within:ring-4",
+          error ? "border-danger focus-within:ring-danger/14" : "border-field focus-within:border-brand focus-within:ring-brand/14",
+        )}
+      >
         {editor ? (
           <Toolbar editor={editor} storeId={storeId} stickyTopClass={stickyTopClass} />
         ) : (
-          <div aria-hidden className="h-[52px] rounded-t-card border-b border-line bg-sidebar" />
+          <div aria-hidden className="h-[57px] border-b border-line-strong" />
         )}
         <EditorContent editor={editor} />
       </div>
-      <span className="text-xs text-ink-muted">
-        Astuce : des titres, des images et une vidéo de présentation donnent envie d&apos;acheter.
-      </span>
+      {error ? (
+        <p role="alert" data-form-error className="text-[13.5px] font-medium text-danger">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -277,7 +290,7 @@ function Toolbar({ editor, storeId, stickyTopClass }: { editor: Editor; storeId:
   };
 
   return (
-    <div className={cn("sticky z-10 rounded-t-card border-b border-line bg-white/95 backdrop-blur", stickyTopClass)}>
+    <div className={cn("sticky z-10 rounded-t-[18px] border-b border-line-strong bg-white", stickyTopClass)}>
       <ScrollRow>
         <Tool label="Annuler" disabled={!s.canUndo} onClick={run((e) => e.chain().focus().undo().run())}>
           <Undo2 />
@@ -426,7 +439,7 @@ function Toolbar({ editor, storeId, stickyTopClass }: { editor: Editor; storeId:
               }
             }}
           >
-            <input
+            <Input
               autoFocus
               type="url"
               inputMode="url"
@@ -436,7 +449,7 @@ function Toolbar({ editor, storeId, stickyTopClass }: { editor: Editor; storeId:
               value={linkValue}
               onChange={(e) => setLinkValue(e.target.value)}
               aria-label="Adresse du lien"
-              className="h-11 min-w-0 flex-1 rounded-field border border-line-strong px-3 text-base outline-none focus:border-brand"
+              className="h-12 flex-1"
             />
             <div className="flex gap-2">
               {s.link ? (
@@ -470,7 +483,7 @@ function Toolbar({ editor, storeId, stickyTopClass }: { editor: Editor; storeId:
               }
             }}
           >
-            <input
+            <Input
               autoFocus
               type="url"
               inputMode="url"
@@ -480,7 +493,7 @@ function Toolbar({ editor, storeId, stickyTopClass }: { editor: Editor; storeId:
               value={videoValue}
               onChange={(e) => setVideoValue(e.target.value)}
               aria-label="Lien de la vidéo"
-              className="h-11 min-w-0 flex-1 rounded-field border border-line-strong px-3 text-base outline-none focus:border-brand"
+              className="h-12 flex-1"
             />
             <Button onClick={applyVideo}>Insérer la vidéo</Button>
           </div>
@@ -488,7 +501,7 @@ function Toolbar({ editor, storeId, stickyTopClass }: { editor: Editor; storeId:
       ) : null}
 
       {panelError ? (
-        <p role="alert" className="border-t border-line px-3 py-2 text-[13px] text-danger">
+        <p role="alert" className="border-t border-line-strong px-4 py-2.5 text-[13.5px] font-medium text-danger">
           {panelError}
         </p>
       ) : null}
@@ -520,8 +533,8 @@ function Tool({
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={cn(
-        "pressable flex size-10 shrink-0 items-center justify-center rounded-[9px] [&_svg]:size-[18px]",
-        active ? "bg-tint text-brand" : "text-ink-soft hover:bg-subtle hover:text-ink",
+        "pressable flex size-11 shrink-0 items-center justify-center rounded-[14px] [&_svg]:size-[19px]",
+        active ? "bg-tint text-brand" : "text-ink-soft hover:bg-line hover:text-ink",
         "disabled:pointer-events-none disabled:opacity-35",
       )}
     >
@@ -563,11 +576,11 @@ function ScrollRow({ children }: { children: ReactNode }) {
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => scrollBy(dir)}
       className={cn(
-        "absolute top-0 bottom-0 z-[1] flex w-8 items-center text-ink-soft transition-opacity hover:text-ink",
-        dir === 1 ? "right-0 justify-end bg-gradient-to-l from-white via-white/90 to-transparent pr-1" : "left-0 justify-start bg-gradient-to-r from-white via-white/90 to-transparent pl-1",
+        "absolute top-0 bottom-0 z-[1] flex w-10 items-center text-ink-soft hover:text-ink",
+        dir === 1 ? "right-0 justify-end rounded-tr-[18px] bg-gradient-to-l from-white via-white to-transparent pr-1.5" : "left-0 justify-start rounded-tl-[18px] bg-gradient-to-r from-white via-white to-transparent pl-1.5",
       )}
     >
-      <span className="flex size-6 items-center justify-center rounded-full border border-line-strong bg-white">
+      <span className="flex size-7 items-center justify-center rounded-full border border-line-strong bg-white">
         {dir === 1 ? <ChevronRight aria-hidden className="size-3.5" strokeWidth={2.4} /> : <ChevronLeft aria-hidden className="size-3.5" strokeWidth={2.4} />}
       </span>
     </button>
@@ -581,7 +594,7 @@ function ScrollRow({ children }: { children: ReactNode }) {
         role="toolbar"
         aria-label="Mise en forme"
         onScroll={update}
-        className="flex items-center gap-0.5 overflow-x-auto px-1.5 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex items-center gap-0.5 overflow-x-auto rounded-t-[18px] p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {children}
       </div>
@@ -651,8 +664,8 @@ function ColorPanel({ title, swatches, current, variant, resetLabel, onClose, on
       <div className="flex flex-wrap items-center gap-2">
         <label
           className={cn(
-            "pressable relative flex h-10 cursor-pointer items-center gap-2 rounded-full border pr-3 pl-1.5 text-[13px] font-medium hover:bg-sidebar",
-            customActive ? "border-ink" : "border-line-strong",
+            "pressable relative flex h-11 cursor-pointer items-center gap-2 rounded-full border pr-4 pl-2 text-sm font-semibold hover:bg-line",
+            customActive ? "border-ink" : "border-field",
           )}
         >
           <span
@@ -676,7 +689,7 @@ function ColorPanel({ title, swatches, current, variant, resetLabel, onClose, on
         <button
           type="button"
           onClick={onReset}
-          className="pressable h-10 rounded-full border border-line-strong px-3 text-[13px] font-medium text-ink-soft hover:bg-sidebar"
+          className="pressable h-11 rounded-full border border-field px-4 text-sm font-semibold hover:bg-line"
         >
           {resetLabel}
         </button>
@@ -687,16 +700,16 @@ function ColorPanel({ title, swatches, current, variant, resetLabel, onClose, on
 
 function PanelShell({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-2.5 border-t border-line px-3 py-3 motion-safe:animate-fade-in">
+    <div className="flex flex-col gap-2.5 border-t border-line-strong px-4 pt-2 pb-4 motion-safe:animate-fade-in">
       <div className="flex items-center justify-between">
-        <span className="text-[13px] font-semibold">{title}</span>
+        <span className="text-sm font-semibold">{title}</span>
         <button
           type="button"
           aria-label="Fermer"
           onClick={onClose}
-          className="pressable -mr-1 flex size-8 items-center justify-center rounded-[8px] text-ink-muted hover:bg-subtle"
+          className="pressable -mr-2 flex size-11 items-center justify-center rounded-full text-ink-muted hover:bg-line hover:text-ink"
         >
-          <X aria-hidden className="size-4" />
+          <X aria-hidden className="size-[18px]" />
         </button>
       </div>
       {children}

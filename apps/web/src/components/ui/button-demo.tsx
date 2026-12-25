@@ -5,7 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { Button, type ButtonState } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/share-buttons";
 
-/** Démo du système de design : appui → chargement → coche. */
+/** Démo de la charte : appui, chargement, coche. */
 export function ButtonStatesDemo() {
   const [state, setState] = useState<ButtonState>("idle");
 
@@ -21,7 +21,7 @@ export function ButtonStatesDemo() {
         Publier le produit
         <ArrowRight aria-hidden className="nudge" strokeWidth={2.2} />
       </Button>
-      <CopyButton value="https://studio-awa.boutiko.site/payer/guide-couture" label="Copier le lien" />
+      <CopyButton value="https://atelier-awa.boutiko.site/payer/guide-couture" label="Copier le lien" />
     </div>
   );
 }

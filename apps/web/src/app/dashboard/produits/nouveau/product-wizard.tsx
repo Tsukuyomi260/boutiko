@@ -1,451 +1,412 @@
 "use client";
 
-import { useCallback, useState, type FormEvent } from "react";
+import { ArrowRight, ChevronDown, ChevronRight, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ChevronRight, FileText, Plus, X } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
 import { RichEditor } from "@/components/editor/rich-editor";
-import { Button, ButtonLink, DrawnCheck, type ButtonState } from "@/components/ui/button";
+import { Button, ButtonLink, iconButtonClasses, type ButtonState } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { TextArea } from "@/components/ui/textarea";
+import { DoneTitle, StepBody, WIZARD_PANEL, WizardShell, type StepError } from "@/components/wizard";
+import { callAction } from "@/lib/call-action";
 import { cn } from "@/lib/cn";
-import { parsePrice, PRODUCT_SUMMARY_MAX, PRODUCT_TYPES, type ProductType } from "@/lib/products";
+import { parsePrice, PRODUCT_NAME_MAX, PRODUCT_SUMMARY_MAX, PRODUCT_TYPES, type ProductType } from "@/lib/products";
+import { useErrorFocus } from "@/lib/use-error-focus";
+import { useSteps } from "@/lib/use-steps";
 import { CoverPicker } from "../_components/cover-picker";
-import { FileManager } from "../_components/file-manager";
-import { LessonManager } from "../_components/lesson-manager";
+import { FileManager, type FileStatus } from "../_components/file-manager";
+import { LessonManager, type LessonManagerHandle } from "../_components/lesson-manager";
 import { PriceFields } from "../_components/price-fields";
-import { PriceLine, ServiceFields, TYPE_ICONS } from "../_components/product-bits";
+import { ServiceFields, TYPE_ICONS } from "../_components/product-bits";
 import { ProductLinks } from "../_components/product-links";
-import { finishProduct, saveProductBasics, saveServiceDetails } from "../actions";
+import { PreviewButton, PreviewPanel, type PreviewPart, type PreviewStore, type ProductDraft } from "../_components/product-preview";
+import { finishProduct, saveProductBasics, saveServiceDetails, type LessonRow } from "../actions";
 
-type Step = 1 | 2 | 3 | 4 | "done";
-const TOTAL = 4;
+const STEPS = ["Type", "Infos", "Contenu", "Page produit"];
+const HREFS = ["", "#etape-2", "#etape-3", "#etape-4"];
 
-type FormError = { message: string; field?: string };
+const LIST_HREF = "/dashboard/produits";
+const NAME_EXAMPLE: Record<ProductType, string> = {
+  file: "Guide complet de la couture",
+  course: "Formation : lancer son e-commerce",
+  service: "Séance de coaching (1 h)",
+};
 
-export type WizardStore = { id: string; slug: string; name: string; currency: string };
+export type WizardStore = PreviewStore & { id: string; slug: string; currency: string };
 
+/** Création d'un produit en 4 étapes, avec la page de vente en direct à côté. */
 export function ProductWizard({ store }: { store: WizardStore }) {
+  // Next garde les pages quittées en mémoire. Une nouvelle visite repart de zéro ;
+  // le retour arrière du navigateur, lui, retrouve la saisie.
+  const { bfcacheId } = useRouter();
+  const [round, setRound] = useState(0);
+  return <Wizard key={`${bfcacheId}-${round}`} store={store} onRestart={() => setRound((r) => r + 1)} />;
+}
+
+function Wizard({ store, onRestart }: { store: WizardStore; onRestart: () => void }) {
   const router = useRouter();
-  const [step, setStep] = useState<Step>(1);
+  const form = useRef<HTMLFormElement>(null);
+  const lessonManager = useRef<LessonManagerHandle>(null);
+
+  const [published, setPublished] = useState(false);
   const [type, setType] = useState<ProductType | null>(null);
-  const [productId, setProductId] = useState<string | null>(null);
-  const [productSlug, setProductSlug] = useState("");
+  /** Type survolé à l'étape 1 : l'aperçu le montre avant le choix. */
+  const [hinted, setHinted] = useState<ProductType | null>(null);
+  const [product, setProduct] = useState<{ id: string; slug: string } | null>(null);
 
   const [name, setName] = useState("");
   const [baseInput, setBaseInput] = useState("");
   const [promoInput, setPromoInput] = useState("");
-  const [showPromo, setShowPromo] = useState(false);
   const [summary, setSummary] = useState("");
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
 
-  const [fileStatus, setFileStatus] = useState({ done: 0, busy: false });
-  const [lessonCount, setLessonCount] = useState(0);
+  const [content, setContent] = useState<FileStatus>({ files: [], busy: false });
+  const [lessons, setLessons] = useState<LessonRow[]>([]);
   const [externalUrl, setExternalUrl] = useState("");
   const [instructions, setInstructions] = useState("");
-
   const [description, setDescription] = useState("");
-  const [error, setError] = useState<FormError>();
-  const [pending, setPending] = useState(false);
-  const [publishState, setPublishState] = useState<ButtonState>("idle");
+
+  const [error, setError] = useState<StepError>();
+  const [nextState, setNextState] = useState<ButtonState>("idle");
   const [draftState, setDraftState] = useState<ButtonState>("idle");
+  const pending = nextState !== "idle" || draftState !== "idle";
 
-  const currency = store.currency;
+  const { step, go } = useSteps({
+    hrefs: HREFS,
+    onChange: () => setError(undefined),
+    exit: published ? () => router.replace(LIST_HREF) : undefined,
+  });
+
+  const { currency } = store;
   const base = parsePrice(baseInput, currency);
-  const promo = showPromo ? parsePrice(promoInput, currency) : null;
+  const promo = parsePrice(promoInput, currency);
   const fieldError = (field: string) => (error?.field === field ? error.message : undefined);
+  /** Enregistre la saisie et retire le message d'erreur devenu faux. */
+  const edit =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      setError(undefined);
+    };
 
-  // Stables : passées aux gestionnaires de fichiers / leçons.
-  const onFileStatus = useCallback((s: { done: number; busy: boolean }) => setFileStatus(s), []);
-  const onLessonCount = useCallback((n: number) => setLessonCount(n), []);
+  useErrorFocus(form, error);
 
-  function go(next: Step) {
-    setError(undefined);
-    setStep(next);
-    window.scrollTo({ top: 0 });
+  /* ─── Enregistrement ─────────────────────────────────────────────────── */
+  /** Lance un enregistrement ; renvoie true s'il a réussi, sinon affiche l'erreur. */
+  async function run(setState: (s: ButtonState) => void, action: () => Promise<{ ok: true } | { ok: false; error: string; field?: string }>) {
+    setState("loading");
+    const res = await callAction(action());
+    if (!res.ok) {
+      setState("idle");
+      setError({ message: res.error, field: res.field });
+      return false;
+    }
+    return true;
   }
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (pending) return;
-    setError(undefined);
+  async function saveInfos() {
+    if (!type) return;
+    if (name.trim().length < 2) return setError({ message: "Donnez un nom à votre produit.", field: "name" });
+    if (base == null) return setError({ message: "Indiquez un prix, ou 0 si c'est gratuit.", field: "base" });
+    if (promoInput && (promo == null || promo >= base)) return setError({ message: "Plus bas que le prix de base.", field: "promo" });
+    const ok = await run(setNextState, async () => {
+      const res = await saveProductBasics({ productId: product?.id, type, name, basePrice: base, promoPrice: promo, summary, coverUrl });
+      if (res.ok) setProduct({ id: res.data.productId, slug: res.data.slug });
+      return res;
+    });
+    if (!ok) return;
+    setNextState("idle");
+    go(3);
+  }
 
-    if (step === 2 && type) {
-      if (name.trim().length < 2) return setError({ message: "Donnez un nom à votre produit.", field: "name" });
-      if (base == null) return setError({ message: "Indiquez un prix, ou 0 si c'est gratuit.", field: "base" });
-      if (showPromo && promoInput && (promo == null || promo >= base)) {
-        return setError({ message: "Le prix promotionnel doit être plus bas que le prix de base.", field: "promo" });
-      }
-      setPending(true);
-      const res = await saveProductBasics({ productId, type, name, basePrice: base, promoPrice: promo, summary, coverUrl });
-      setPending(false);
-      if (!res.ok) return setError({ message: res.error, field: res.field });
-      setProductId(res.data.productId);
-      setProductSlug(res.data.slug);
-      return go(3);
+  async function saveContent() {
+    if (!product) return;
+    if (type === "file") {
+      if (content.busy) return setError({ message: "Patientez\u00a0: l'envoi des fichiers n'est pas terminé." });
+      if (content.files.length === 0) return setError({ message: "Ajoutez au moins un fichier." });
     }
+    if (type === "course") {
+      // Une leçon commencée mais pas encore ajoutée ne doit pas se perdre.
+      const added = await lessonManager.current?.flush();
+      if (added === false) return;
+      if (lessonManager.current?.count() === 0) return setError({ message: "Ajoutez au moins une leçon." });
+    }
+    if (type === "service") {
+      const ok = await run(setNextState, () => saveServiceDetails({ productId: product.id, externalUrl, instructions }));
+      if (!ok) return;
+      setNextState("idle");
+    }
+    go(4);
+  }
 
-    if (step === 3 && productId) {
-      if (type === "file") {
-        if (fileStatus.busy) return setError({ message: "Patientez : l'envoi des fichiers n'est pas terminé." });
-        if (fileStatus.done === 0) return setError({ message: "Ajoutez au moins un fichier." });
-        return go(4);
-      }
-      if (type === "course") {
-        if (lessonCount === 0) return setError({ message: "Ajoutez au moins une leçon." });
-        return go(4);
-      }
-      if (type === "service") {
-        setPending(true);
-        const res = await saveServiceDetails({ productId, externalUrl, instructions });
-        setPending(false);
-        if (!res.ok) return setError({ message: res.error, field: res.field });
-        return go(4);
-      }
-    }
+  function finish(publish: boolean) {
+    // Le service a déjà donné ses instructions à l'étape précédente.
+    return finishProduct({ productId: product!.id, description, publish, ...(type !== "service" ? { instructions } : {}) });
+  }
 
-    if (step === 4 && productId) {
-      setPending(true);
-      setPublishState("loading");
-      const res = await finishProduct({ productId, description, publish: true, ...(type !== "service" ? { instructions } : {}) });
-      if (!res.ok) {
-        setPending(false);
-        setPublishState("idle");
-        return setError({ message: res.error, field: res.field });
-      }
-      setPublishState("success");
-      // Laisse la coche se dessiner avant l'écran final.
-      await new Promise((r) => setTimeout(r, 650));
-      setPending(false);
-      setPublishState("idle");
-      return go("done");
-    }
+  async function publish() {
+    if (!product || !(await run(setNextState, () => finish(true)))) return;
+    setNextState("success");
+    // Laisse la coche se dessiner avant l'écran final.
+    setTimeout(() => {
+      setPublished(true);
+      window.scrollTo({ top: 0 });
+    }, 650);
   }
 
   async function saveDraft() {
-    if (!productId || pending) return;
-    setPending(true);
-    setDraftState("loading");
-    const res = await finishProduct({ productId, description, publish: false, ...(type !== "service" ? { instructions } : {}) });
-    if (!res.ok) {
-      setPending(false);
-      setDraftState("idle");
-      return setError({ message: res.error, field: res.field });
-    }
+    if (!product || pending || !(await run(setDraftState, () => finish(false)))) return;
     setDraftState("success");
-    await new Promise((r) => setTimeout(r, 500));
-    router.push("/dashboard/produits");
+    setTimeout(() => router.push(LIST_HREF), 500);
   }
 
-  if (step === "done" && type) {
-    const TypeIcon = TYPE_ICONS[type];
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (pending) return;
+    setError(undefined);
+    if (step === 1) {
+      if (type) go(2);
+    } else if (step === 2) void saveInfos();
+    else if (step === 3) void saveContent();
+    else void publish();
+  }
+
+  /* ─── Affichage ──────────────────────────────────────────────────────── */
+  const draft: ProductDraft = {
+    type: (step === 1 ? hinted : null) ?? type ?? "file",
+    name,
+    summary,
+    coverUrl,
+    base,
+    promo,
+    currency,
+    description,
+    files: content.files,
+    lessons,
+  };
+  const part: PreviewPart = published || step < 3 ? "top" : step === 3 ? "included" : "description";
+  const preview = { store, draft, part };
+
+  if (published && product) {
     return (
-      <div className="flex flex-col gap-6 px-4 pt-8 pb-10 lg:px-0">
-        <div className="flex flex-col items-start gap-4">
-          <span className="flex size-14 items-center justify-center rounded-full bg-accent text-accent-ink motion-safe:animate-pop">
-            <DrawnCheck size={28} />
-          </span>
-          <div className="flex flex-col gap-1.5">
-            <h1 className="text-[26px] leading-tight font-bold tracking-[-0.02em]">Votre produit est en ligne</h1>
-            <p className="text-[15px] leading-relaxed text-ink-muted">
-              Partagez un de ces liens : vos clients peuvent acheter dès maintenant.
-            </p>
+      <WizardShell lead={<CloseLink />} title="Produit publié" preview={<PreviewPanel {...preview} note="Ce que vos clients voient." className={WIZARD_PANEL} />}>
+        <div className="flex flex-col gap-6">
+          <DoneTitle title="Votre produit est en ligne" subtitle="Partagez un de ces liens&nbsp;: vos clients peuvent acheter dès maintenant." />
+          <ProductLinks storeSlug={store.slug} productSlug={product.slug} name={name.trim()} />
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <Button variant="secondary" size="lg" onClick={onRestart}>
+              <Plus aria-hidden className="turn" strokeWidth={2.4} />
+              Ajouter un autre produit
+            </Button>
+            <ButtonLink href={LIST_HREF} variant="ghost" size="lg">
+              Voir mes produits
+            </ButtonLink>
           </div>
         </div>
-
-        <div className="flex items-center gap-3 rounded-card bg-subtle p-3">
-          <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-tint text-brand">
-            {coverUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={coverUrl} alt="" className="size-full object-cover" />
-            ) : (
-              <TypeIcon aria-hidden className="size-6" strokeWidth={1.6} />
-            )}
-          </div>
-          <div className="flex min-w-0 flex-col">
-            <strong className="truncate text-[15px] font-semibold">{name}</strong>
-            <PriceLine base={base} promo={promo} currency={currency} />
-          </div>
-        </div>
-
-        <ProductLinks storeSlug={store.slug} productSlug={productSlug} name={name} />
-
-        <div className="flex flex-col gap-2.5 pt-2">
-          <Button variant="secondary" size="lg" onClick={() => window.location.reload()}>
-            <Plus aria-hidden className="turn" strokeWidth={2.4} />
-            Ajouter un autre produit
-          </Button>
-          <ButtonLink href="/dashboard/produits" variant="ghost" size="lg">
-            Voir mes produits
-          </ButtonLink>
-        </div>
-      </div>
+      </WizardShell>
     );
   }
 
-  const TypeIcon = type ? TYPE_ICONS[type] : FileText;
+  const next = (className?: string) =>
+    step === 4 ? (
+      <Button type="submit" className={className} state={nextState} disabled={draftState !== "idle"}>
+        Publier
+      </Button>
+    ) : (
+      <Button type="submit" className={className} state={nextState}>
+        Continuer
+        <ArrowRight aria-hidden className="nudge" strokeWidth={2.2} />
+      </Button>
+    );
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-1 flex-col">
-      {/* En-tête */}
-      <header className="sticky top-0 z-20 flex flex-col gap-3 border-b border-line bg-white/95 px-4 pt-3 pb-3.5 backdrop-blur lg:static lg:border-0 lg:px-0 lg:pt-8">
-        <div className="flex items-center gap-2">
-          <Link
-            href="/dashboard/produits"
-            aria-label="Fermer"
-            className="pressable -ml-2 flex size-11 items-center justify-center rounded-field text-ink-soft hover:bg-subtle hover:text-ink"
-          >
-            <X aria-hidden className="size-5" strokeWidth={2} />
-          </Link>
-          <div className="flex flex-col leading-tight">
-            <span className="text-[15px] font-bold">Nouveau produit</span>
-            <span className="text-xs text-ink-muted">
-              Étape {step} sur {TOTAL}
-            </span>
-          </div>
-        </div>
-        <div
-          role="progressbar"
-          aria-label="Progression"
-          aria-valuemin={1}
-          aria-valuemax={TOTAL}
-          aria-valuenow={step as number}
-          className="grid grid-cols-4 gap-1.5"
-        >
-          {Array.from({ length: TOTAL }, (_, i) => (
-            <span key={i} className="h-1 overflow-hidden rounded-full bg-line-strong">
-              <span
-                className="block h-full origin-left rounded-full bg-brand transition-transform duration-500 ease-[cubic-bezier(0.2,0.9,0.3,1)]"
-                style={{ transform: `scaleX(${i < (step as number) ? 1 : 0})` }}
-              />
-            </span>
-          ))}
-        </div>
-      </header>
-
-      <div key={step} className="flex flex-col gap-6 px-4 pt-6 pb-36 motion-safe:animate-slide-in lg:px-0 lg:pb-8">
-        {/* ——— 1. Type ——— */}
+    <form ref={form} onSubmit={onSubmit} noValidate>
+      <WizardShell
+        lead={<CloseLink />}
+        title="Nouveau produit"
+        steps={{ names: STEPS, current: step, onGo: go, locked: pending }}
+        next={step > 1 || type ? next : undefined}
+        extra={
+          step === 4 ? (
+            <Button variant="secondary" state={draftState} disabled={nextState !== "idle"} onClick={() => void saveDraft()}>
+              Garder en brouillon
+            </Button>
+          ) : null
+        }
+        aside={step > 1 ? <PreviewButton {...preview} className="lg:hidden" /> : null}
+        preview={<PreviewPanel {...preview} className={WIZARD_PANEL} />}
+      >
         {step === 1 ? (
-          <>
-            <StepTitle title="Que voulez-vous vendre ?" subtitle="Choisissez ce qui correspond le mieux. Vous ne pourrez plus le changer ensuite." />
-            <div role="radiogroup" aria-label="Type de produit" className="flex flex-col gap-2.5">
-              {(Object.keys(PRODUCT_TYPES) as ProductType[]).map((t) => {
-                const Icon = TYPE_ICONS[t];
-                const selected = type === t;
-                const locked = Boolean(productId) && !selected;
-                return (
-                  <button
-                    key={t}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    disabled={locked}
-                    onClick={() => {
-                      setType(t);
-                      go(2);
-                    }}
-                    className={cn(
-                      "pressable flex w-full items-center gap-3.5 rounded-card border p-4 text-left",
-                      selected ? "border-brand bg-tint/60" : "border-line-strong bg-white hover:border-[#c9c9cd] hover:bg-sidebar",
-                      locked && "opacity-45",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "flex size-12 shrink-0 items-center justify-center rounded-[12px]",
-                        selected ? "bg-brand text-white" : "bg-tint text-brand",
-                      )}
-                    >
-                      <Icon aria-hidden className="size-6" strokeWidth={1.8} />
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-[15px] font-semibold">{PRODUCT_TYPES[t].label}</span>
-                      <span className="text-[13px] leading-snug text-ink-muted">{PRODUCT_TYPES[t].description}</span>
-                    </span>
-                    <ChevronRight aria-hidden className="size-5 shrink-0 text-ink-muted" strokeWidth={2} />
-                  </button>
-                );
-              })}
+          <StepBody title="Que voulez-vous vendre&nbsp;?" subtitle="Choisissez ce qui correspond le mieux.">
+            <div role="radiogroup" aria-label="Type de produit" className="flex flex-col gap-3">
+              {(Object.keys(PRODUCT_TYPES) as ProductType[]).map((t) => (
+                <TypeOption
+                  key={t}
+                  type={t}
+                  selected={type === t}
+                  // Le type ne change plus une fois le produit créé.
+                  locked={Boolean(product) && type !== t}
+                  onHint={setHinted}
+                  onSelect={() => {
+                    setType(t);
+                    go(2);
+                  }}
+                />
+              ))}
             </div>
-          </>
+            <p className="text-sm text-ink-muted">Le type ne pourra plus être changé ensuite.</p>
+          </StepBody>
         ) : null}
 
-        {/* ——— 2. Infos ——— */}
         {step === 2 && type ? (
-          <>
-            <StepTitle title="Les infos essentielles" subtitle="Ce que l'acheteur voit en premier." />
-            <CoverPicker storeId={store.id} value={coverUrl} onChange={setCoverUrl} />
+          <StepBody title="Les infos essentielles" subtitle="Ce que l'acheteur voit en premier." error={error}>
+            <CoverPicker storeId={store.id} value={coverUrl} onChange={edit(setCoverUrl)} />
             <Field
               label="Nom du produit"
               name="name"
-              placeholder={
-                type === "file"
-                  ? "Guide complet de la couture"
-                  : type === "course"
-                    ? "Formation : lancer son e-commerce"
-                    : "Séance de coaching (1 h)"
-              }
+              placeholder={NAME_EXAMPLE[type]}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => edit(setName)(e.target.value)}
               error={fieldError("name")}
-              maxLength={140}
-              className="[&_input]:h-12"
-              autoFocus={!name}
+              maxLength={PRODUCT_NAME_MAX}
             />
             <PriceFields
               currency={currency}
               base={baseInput}
-              onBase={setBaseInput}
+              onBase={edit(setBaseInput)}
               promo={promoInput}
-              onPromo={setPromoInput}
-              showPromo={showPromo}
-              onShowPromo={setShowPromo}
+              onPromo={edit(setPromoInput)}
               errors={{ base: fieldError("base"), promo: fieldError("promo") }}
             />
             <TextArea
-              label="Résumé en une phrase (facultatif)"
+              label="Résumé en une phrase"
+              optional
               placeholder="Apprenez à coudre vos propres vêtements en 30 jours, même sans expérience."
               value={summary}
-              onChange={setSummary}
+              onChange={edit(setSummary)}
               max={PRODUCT_SUMMARY_MAX}
               rows={3}
               error={fieldError("summary")}
             />
-          </>
+          </StepBody>
         ) : null}
 
-        {/* ——— 3. Contenu ——— */}
-        {step === 3 && type === "file" && productId ? (
-          <>
-            <StepTitle title="Ajoutez vos fichiers" subtitle="L'acheteur les reçoit par e-mail juste après le paiement." />
-            <FileManager storeId={store.id} productId={productId} onStatus={onFileStatus} />
-          </>
+        {/* Fichiers et leçons restent en place d'une étape à l'autre : un envoi en cours continue. */}
+        {product && type === "file" ? (
+          <StepBody hidden={step !== 3} title="Ajoutez vos fichiers" subtitle="L'acheteur les télécharge juste après le paiement." error={error}>
+            <FileManager storeId={store.id} productId={product.id} onStatus={edit(setContent)} />
+          </StepBody>
         ) : null}
-
-        {step === 3 && type === "course" && productId ? (
-          <>
-            <StepTitle title="Ajoutez vos leçons" subtitle="Collez un lien YouTube ou Vimeo (non répertorié), ou écrivez la leçon." />
-            <LessonManager productId={productId} onCount={onLessonCount} />
-          </>
+        {product && type === "course" ? (
+          <StepBody hidden={step !== 3} title="Ajoutez vos leçons" subtitle="Collez un lien YouTube ou Vimeo, ou écrivez la leçon." error={error} onInput={() => setError(undefined)}>
+            <LessonManager ref={lessonManager} productId={product.id} onChange={edit(setLessons)} />
+          </StepBody>
         ) : null}
-
         {step === 3 && type === "service" ? (
-          <>
-            <StepTitle title="Après le paiement" subtitle="Dites à l'acheteur comment profiter de votre service." />
+          <StepBody title="Après le paiement" subtitle="Dites à l'acheteur comment profiter de votre service." error={error}>
             <ServiceFields
               externalUrl={externalUrl}
-              onExternalUrl={setExternalUrl}
+              onExternalUrl={edit(setExternalUrl)}
               instructions={instructions}
-              onInstructions={setInstructions}
+              onInstructions={edit(setInstructions)}
               errors={{ externalUrl: fieldError("externalUrl"), instructions: fieldError("instructions") }}
             />
-          </>
+          </StepBody>
         ) : null}
 
-        {/* ——— 4. Page produit ——— */}
         {step === 4 && type ? (
-          <>
-            <StepTitle title="Votre page produit" subtitle="Racontez ce que l'acheteur va obtenir : c'est ce qui fait vendre." />
-            <div className="flex gap-3.5 rounded-card border border-line-strong p-3.5">
-              <div className="flex size-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-tint text-brand">
-                {coverUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={coverUrl} alt="" className="size-full object-cover" />
-                ) : (
-                  <TypeIcon aria-hidden className="size-7" strokeWidth={1.6} />
-                )}
-              </div>
-              <div className="flex min-w-0 flex-col gap-1 py-0.5">
-                <span className="text-xs font-medium text-ink-muted">{PRODUCT_TYPES[type].label}</span>
-                <strong className="line-clamp-2 text-[15px] leading-snug font-semibold">{name}</strong>
-                <PriceLine base={base} promo={promo} currency={currency} />
-              </div>
-            </div>
+          <StepBody title="Votre page produit" subtitle="Racontez ce que l'acheteur va obtenir&nbsp;: c'est ce qui fait vendre." error={error}>
             <RichEditor
               label="Description"
               value={description}
-              onChange={setDescription}
+              onChange={edit(setDescription)}
               storeId={store.id}
               placeholder="Présentez votre produit : ce qu'il contient, à qui il s'adresse, ce que l'acheteur va apprendre ou obtenir…"
-              stickyTopClass="top-[92px] lg:top-0"
+              stickyTopClass="top-[93px] lg:top-[86px]"
+              error={fieldError("description")}
             />
             {type !== "service" ? (
-              <details className="group rounded-card border border-line-strong" open={Boolean(instructions)}>
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
+              <details className="group rounded-card border border-line-strong" open={Boolean(instructions) || Boolean(fieldError("instructions"))}>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-card p-[18px] [&::-webkit-details-marker]:hidden">
                   <span className="flex flex-col">
-                    <span className="text-[15px] font-semibold">Instructions après achat</span>
-                    <span className="text-[13px] text-ink-muted">Facultatif · affichées à l&apos;acheteur juste après le paiement</span>
+                    <span className="text-[17px] font-semibold tracking-[-0.02em]">
+                      Message après l&apos;achat <span className="text-sm font-normal tracking-normal text-ink-muted">(facultatif)</span>
+                    </span>
+                    <span className="text-sm text-ink-muted">Groupe WhatsApp, conseils, prochaines étapes…</span>
                   </span>
-                  <span className="text-[13px] font-semibold text-brand-2 group-open:hidden">Ajouter</span>
+                  <ChevronDown aria-hidden className="size-5 shrink-0 text-ink-muted transition-transform group-open:rotate-180" strokeWidth={2} />
                 </summary>
-                <div className="flex flex-col gap-2 px-3.5 pb-3.5">
+                <div className="px-[18px] pb-[18px]">
                   <RichEditor
-                    label="Instructions"
+                    label="Message affiché juste après le paiement"
                     value={instructions}
-                    onChange={setInstructions}
+                    onChange={edit(setInstructions)}
                     storeId={store.id}
-                    placeholder="🎉 Merci pour votre achat ! Rejoignez le groupe WhatsApp des élèves…"
-                    stickyTopClass="top-[92px] lg:top-0"
+                    placeholder="Merci pour votre achat ! Rejoignez le groupe WhatsApp des élèves…"
+                    stickyTopClass="top-[93px] lg:top-[86px]"
+                    error={fieldError("instructions")}
                   />
-                  {fieldError("instructions") ? <p className="text-[13px] text-danger">{fieldError("instructions")}</p> : null}
                 </div>
               </details>
             ) : null}
-          </>
+            <Button variant="ghost" className="lg:hidden" state={draftState} disabled={nextState !== "idle"} onClick={() => void saveDraft()}>
+              Garder en brouillon
+            </Button>
+          </StepBody>
         ) : null}
-
-        {error && !error.field ? (
-          <p role="alert" className="rounded-field bg-danger-bg px-3 py-2.5 text-[13px] text-danger motion-safe:animate-fade-in">
-            {error.message}
-          </p>
-        ) : null}
-      </div>
-
-      {/* Actions : collées en bas sur téléphone, dans le flux sur ordinateur */}
-      {step !== 1 ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white lg:static lg:z-auto lg:border-0 lg:bg-transparent lg:pb-10">
-          <div className="mx-auto flex w-full max-w-[640px] flex-col gap-2 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:px-0 lg:pb-0">
-            <div className="flex gap-2.5">
-              <Button variant="secondary" size="lg" disabled={pending} onClick={() => go(((step as number) - 1) as Step)}>
-                Retour
-              </Button>
-              {step === 4 ? (
-                <Button type="submit" size="lg" className="flex-1" state={publishState} disabled={pending && publishState === "idle"}>
-                  Publier le produit
-                </Button>
-              ) : (
-                <Button
-                  type="submit"
-                  size="lg"
-                  className="flex-1"
-                  state={pending ? "loading" : "idle"}
-                  disabled={
-                    (step === 3 && type === "file" && (fileStatus.busy || fileStatus.done === 0)) ||
-                    (step === 3 && type === "course" && lessonCount === 0)
-                  }
-                >
-                  Continuer
-                  <ArrowRight aria-hidden className="nudge" strokeWidth={2.2} />
-                </Button>
-              )}
-            </div>
-            {step === 4 ? (
-              <Button variant="ghost" state={draftState} disabled={pending && draftState === "idle"} onClick={() => void saveDraft()}>
-                Enregistrer en brouillon
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+      </WizardShell>
     </form>
   );
 }
 
-function StepTitle({ title, subtitle }: { title: string; subtitle: string }) {
+function CloseLink() {
   return (
-    <div className="flex flex-col gap-1.5">
-      <h1 className="text-[24px] leading-tight font-bold tracking-[-0.02em] text-balance">{title}</h1>
-      <p className="text-[15px] leading-relaxed text-ink-muted">{subtitle}</p>
-    </div>
+    <Link href={LIST_HREF} aria-label="Fermer" title="Fermer" className={iconButtonClasses("size-[46px] lg:size-12")}>
+      <X aria-hidden strokeWidth={2} />
+    </Link>
+  );
+}
+
+function TypeOption({
+  type,
+  selected,
+  locked,
+  onHint,
+  onSelect,
+}: {
+  type: ProductType;
+  selected: boolean;
+  locked: boolean;
+  onHint: (type: ProductType | null) => void;
+  onSelect: () => void;
+}) {
+  const Icon = TYPE_ICONS[type];
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      disabled={locked}
+      onClick={onSelect}
+      onPointerEnter={() => onHint(type)}
+      onPointerLeave={() => onHint(null)}
+      onFocus={() => onHint(type)}
+      onBlur={() => onHint(null)}
+      className={cn(
+        "pressable flex w-full items-center gap-4 rounded-card border-[1.5px] p-4 text-left lg:p-5",
+        selected ? "border-brand bg-tint" : "border-line-strong bg-white hover:border-brand",
+        locked && "opacity-45",
+      )}
+    >
+      <span className={cn("flex size-14 shrink-0 items-center justify-center rounded-[19px]", selected ? "bg-brand text-white" : "bg-tint text-brand")}>
+        <Icon aria-hidden className="size-[26px]" strokeWidth={1.7} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <strong className="text-[17px] font-semibold tracking-[-0.02em]">{PRODUCT_TYPES[type].label}</strong>
+        <span className="text-[14.5px] text-pretty text-ink-muted">{PRODUCT_TYPES[type].description}</span>
+      </span>
+      <ChevronRight aria-hidden className="size-5 shrink-0 text-ink-muted" strokeWidth={2} />
+    </button>
   );
 }
