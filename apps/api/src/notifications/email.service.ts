@@ -49,17 +49,23 @@ export class EmailService {
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+type Cta = { label: string; url: string; color?: string };
+
 /** Gabarit simple, lisible sur tous les téléphones (tableaux + styles en ligne). */
-export function emailLayout(o: { preheader: string; title: string; intro: string; rows?: [string, string][]; cta?: { label: string; url: string; color?: string }; footer: string }): string {
+export function emailLayout(o: { preheader: string; title: string; intro: string; rows?: [string, string][]; cta?: Cta | Cta[]; footer: string }): string {
   const rows = (o.rows ?? [])
     .map(
       ([k, v]) =>
         `<tr><td style="padding:8px 0;color:#6b7280;font-size:14px">${esc(k)}</td><td style="padding:8px 0;font-size:14px;font-weight:600;text-align:right">${esc(v)}</td></tr>`,
     )
     .join('');
-  const cta = o.cta
-    ? `<tr><td style="padding:8px 0 24px"><a href="${esc(o.cta.url)}" style="display:block;background:${o.cta.color ?? '#0D6A6A'};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;text-align:center;padding:15px 20px;border-radius:12px">${esc(o.cta.label)}</a></td></tr>`
-    : '';
+  const ctas = [o.cta ?? []].flat();
+  const cta = ctas
+    .map(
+      (c, i) =>
+        `<tr><td style="padding:8px 0 ${i === ctas.length - 1 ? 24 : 4}px"><a href="${esc(c.url)}" style="display:block;background:${c.color ?? '#0D6A6A'};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;text-align:center;padding:15px 20px;border-radius:12px">${esc(c.label)}</a></td></tr>`,
+    )
+    .join('');
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;background:#f6f6f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#171717">
 <span style="display:none;max-height:0;overflow:hidden">${esc(o.preheader)}</span>

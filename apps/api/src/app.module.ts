@@ -21,6 +21,10 @@ import { SaspayClient } from './saspay/saspay.client.js';
 import { PayoutNotifyController } from './telegram/payout-notify.controller.js';
 import { TelegramWebhookController } from './telegram/telegram-webhook.controller.js';
 import { TelegramService } from './telegram/telegram.service.js';
+import { BuyerReviewsController } from './reviews/buyer-reviews.controller.js';
+import { ReviewInviter } from './reviews/review-inviter.js';
+import { ReviewsController } from './reviews/reviews.controller.js';
+import { ReviewsService } from './reviews/reviews.service.js';
 import { SupabaseService } from './supabase/supabase.service.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -37,7 +41,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       serviceId: 'api',
     }),
   ],
-  controllers: [AppController, MeController, CheckoutController, SaspayWebhookController, MoneyFusionWebhookController, OrdersController, TelegramWebhookController, PayoutNotifyController],
+  controllers: [AppController, MeController, CheckoutController, SaspayWebhookController, MoneyFusionWebhookController, OrdersController, BuyerReviewsController, ReviewsController, TelegramWebhookController, PayoutNotifyController],
   providers: [
     JwtVerifier,
     SupabaseService,
@@ -48,6 +52,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     MetaCapiService,
     PaymentsService,
     PaymentReconciler,
+    ReviewsService,
+    ReviewInviter,
     InternalGuard,
     // Toutes les routes exigent une connexion, sauf celles marquées @Public().
     { provide: APP_GUARD, useClass: AuthGuard },

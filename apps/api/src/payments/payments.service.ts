@@ -828,7 +828,8 @@ export class PaymentsService {
     return data.id as string;
   }
 
-  private async orderFor(orderId: string, token: string): Promise<OrderRow> {
+  /** Commande désignée par le lien de l'acheteur : l'identifiant seul ne suffit jamais. */
+  async orderFor(orderId: string, token: string): Promise<OrderRow> {
     if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^[0-9a-f]{64}$/.test(token)) throw new NotFoundException('Commande introuvable.');
     const { data } = await this.db
       .from('orders')
