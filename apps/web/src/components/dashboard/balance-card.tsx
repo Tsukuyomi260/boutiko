@@ -7,6 +7,8 @@ import { formatMoney, formatMoneyShort, formatNumber } from "@/lib/format";
 import { minPayout } from "@/lib/payouts";
 
 type BalanceCardProps = {
+  /** Total des ventes. Donné, il s'affiche à la place du solde : la vue d'ensemble montre ce que la boutique a vendu. */
+  revenue?: number;
   available: number;
   /** Ventes payées, pas encore retirables. */
   pending: number;
@@ -20,9 +22,11 @@ type BalanceCardProps = {
 export const balanceSize = (text: string) =>
   text.length <= 9 ? "text-[39px] lg:text-[50px]" : text.length <= 11 ? "text-[34px] lg:text-[42px]" : "text-[28px] lg:text-[34px]";
 
-/** Solde disponible et bouton « Retirer » : la carte la plus visible du tableau de bord. */
-export function BalanceCard({ available, pending, currency, started, className }: BalanceCardProps) {
+/** Solde disponible, ou chiffre d'affaires, et bouton « Retirer » : la carte la plus visible du tableau de bord. */
+export function BalanceCard({ revenue, available, pending, currency, started, className }: BalanceCardProps) {
   const min = minPayout(currency);
+  const total = revenue !== undefined;
+  const amount = revenue ?? available;
   return (
     <section
       aria-labelledby="solde"
@@ -31,12 +35,12 @@ export function BalanceCard({ available, pending, currency, started, className }
       <BagWatermark className="-top-6 -right-[34px] size-[186px] lg:-top-[22px] lg:-right-[84px] lg:size-80" />
       <div className="relative flex flex-col gap-px lg:gap-1">
         <h2 id="solde" className="text-sm font-medium text-on-brand lg:text-[15px]">
-          Solde disponible
+          {total ? "Chiffre d'affaires" : "Solde disponible"}
         </h2>
-        <strong className={cn("leading-[1.15] font-medium tracking-[-0.035em]", balanceSize(formatNumber(available)))}>
-          <Amount value={available} currency={currency} />
+        <strong className={cn("leading-[1.15] font-medium tracking-[-0.035em]", balanceSize(formatNumber(amount)))}>
+          <Amount value={amount} currency={currency} />
         </strong>
-        <p className="hidden text-sm text-on-brand lg:block">Votre part des ventes, commission déjà déduite.</p>
+        <p className="hidden text-sm text-on-brand lg:block">{total ? "Total de vos ventes depuis l'ouverture de la boutique." : "Votre part des ventes, commission déjà déduite."}</p>
         <Pending amount={pending} currency={currency} className="lg:hidden" />
       </div>
       <div className="relative flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
@@ -47,11 +51,13 @@ export function BalanceCard({ available, pending, currency, started, className }
           </ButtonLink>
         ) : (
           <span className="text-sm text-on-brand">
-            {available > 0
-              ? `Retrait possible dès ${formatMoney(min, currency)}.`
-              : started
-                ? "L'argent de vos prochaines ventes arrivera ici."
-                : "Dès votre première vente, l'argent arrive ici."}
+            {total && started
+              ? `Retrait possible dès ${formatMoney(min, currency)} de solde disponible.`
+              : available > 0
+                ? `Retrait possible dès ${formatMoney(min, currency)}.`
+                : started
+                  ? "L'argent de vos prochaines ventes arrivera ici."
+                  : "Dès votre première vente, l'argent arrive ici."}
           </span>
         )}
         <Pending amount={pending} currency={currency} className="hidden lg:inline" />

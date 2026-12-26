@@ -79,7 +79,7 @@ async function Overview() {
       ) : null}
 
       <div className={cn(ROW, "xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)_minmax(0,1fr)]")}>
-        <BalanceCard available={d.available} pending={d.pending} currency={cur} started={d.salesTotal > 0} className="lg:col-span-2 xl:col-span-1" />
+        <BalanceCard revenue={d.revenueTotal} available={d.available} pending={d.pending} currency={cur} started={d.salesTotal > 0} className="lg:col-span-2 xl:col-span-1" />
         <TodayStrip today={d.today} currency={cur} />
         <TodayCard today={d.today} currency={cur} />
         <MonthSalesCard data={d} />
